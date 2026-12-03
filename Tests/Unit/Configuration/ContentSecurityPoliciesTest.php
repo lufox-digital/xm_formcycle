@@ -2,6 +2,7 @@
 
 namespace Xima\XmFormcycle\Tests\Unit\Configuration;
 
+use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Security\ContentSecurityPolicy\Directive;
 use TYPO3\CMS\Core\Security\ContentSecurityPolicy\Mutation;
 use TYPO3\CMS\Core\Security\ContentSecurityPolicy\MutationCollection;
@@ -30,9 +31,7 @@ class ContentSecurityPoliciesTest extends UnitTestCase
         return $mutations;
     }
 
-    /**
-     * @test
-     */
+    #[Test]
     public function noMutationReplacesADirective(): void
     {
         foreach ($this->loadMutations() as $mutation) {
@@ -40,21 +39,22 @@ class ContentSecurityPoliciesTest extends UnitTestCase
         }
     }
 
-    /**
-     * @test
-     */
+    #[Test]
     public function scriptAndStyleElementDirectivesAreNotWeakenedWithUnsafeInline(): void
     {
+        $weakened = [];
         foreach ($this->loadMutations() as $mutation) {
-            if (in_array($mutation->directive, [Directive::ScriptSrc, Directive::StyleSrcElem], true)) {
-                self::assertNotContains(SourceKeyword::unsafeInline, $mutation->sources, $mutation->directive->value);
+            if (in_array($mutation->directive, [Directive::ScriptSrc, Directive::StyleSrcElem], true)
+                && in_array(SourceKeyword::unsafeInline, $mutation->sources, true)
+            ) {
+                $weakened[] = $mutation->directive->value;
             }
         }
+
+        self::assertSame([], $weakened);
     }
 
-    /**
-     * @test
-     */
+    #[Test]
     public function eventHandlerHashesAreAppendedToTheAttributeDirectiveOnly(): void
     {
         $modes = [];

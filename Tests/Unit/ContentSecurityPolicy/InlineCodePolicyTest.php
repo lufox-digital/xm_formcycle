@@ -2,8 +2,20 @@
 
 namespace Xima\XmFormcycle\Tests\Unit\ContentSecurityPolicy;
 
+use PHPUnit\Framework\Attributes\Test;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Log\NullLogger;
+use TYPO3\CMS\Core\Cache\Frontend\FrontendInterface;
+use TYPO3\CMS\Core\Page\ResourceHashCollection;
+use TYPO3\CMS\Core\Security\ContentSecurityPolicy\Configuration\Behavior;
 use TYPO3\CMS\Core\Security\ContentSecurityPolicy\ConsumableNonce;
+use TYPO3\CMS\Core\Security\ContentSecurityPolicy\Directive;
+use TYPO3\CMS\Core\Security\ContentSecurityPolicy\DirectiveHashCollection;
+use TYPO3\CMS\Core\Security\ContentSecurityPolicy\HashValue;
+use TYPO3\CMS\Core\Security\ContentSecurityPolicy\Middleware\PolicyBag;
+use TYPO3\CMS\Core\Security\ContentSecurityPolicy\Scope;
+use TYPO3\CMS\Core\SystemResource\SystemResourceFactory;
+use TYPO3\CMS\Core\Type\Map;
 use TYPO3\TestingFramework\Core\Unit\UnitTestCase;
 use Xima\XmFormcycle\ContentSecurityPolicy\InlineCodePolicy;
 
@@ -14,9 +26,7 @@ class InlineCodePolicyTest extends UnitTestCase
         return static fn (string $tagName): string => strtolower($tagName) . '-nonce';
     }
 
-    /**
-     * @test
-     */
+    #[Test]
     public function inlineScriptsAndStylesGetTheNonceOfTheirKind(): void
     {
         $html = '<style>a{}</style><script type="text/javascript">x()</script>';
@@ -27,9 +37,7 @@ class InlineCodePolicyTest extends UnitTestCase
         );
     }
 
-    /**
-     * @test
-     */
+    #[Test]
     public function scriptsWithSourceAndElementsWithNonceStayUntouched(): void
     {
         $html = '<script src="/a.js"></script><script nonce="x">y()</script><style nonce="z"></style>';
@@ -37,9 +45,7 @@ class InlineCodePolicyTest extends UnitTestCase
         self::assertSame($html, InlineCodePolicy::addNonce($html, $this->nonceFor()));
     }
 
-    /**
-     * @test
-     */
+    #[Test]
     public function aGreaterThanSignInsideAnAttributeDoesNotEndTheTag(): void
     {
         self::assertSame(
@@ -48,9 +54,7 @@ class InlineCodePolicyTest extends UnitTestCase
         );
     }
 
-    /**
-     * @test
-     */
+    #[Test]
     public function eventHandlersAreFoundDecodedAndOnce(): void
     {
         $html = '<a onclick="return false;">x</a>'
@@ -64,9 +68,7 @@ class InlineCodePolicyTest extends UnitTestCase
         );
     }
 
-    /**
-     * @test
-     */
+    #[Test]
     public function rewriteNoncesInlineElementsAndReportsEveryHandlerOnce(): void
     {
         $nonce = new ConsumableNonce();
@@ -92,9 +94,7 @@ class InlineCodePolicyTest extends UnitTestCase
         self::assertSame(2, $nonce->countInline());
     }
 
-    /**
-     * @test
-     */
+    #[Test]
     public function rewriteLeavesADocumentWithoutInlineCodeUntouchedAndConsumesNothing(): void
     {
         $nonce = new ConsumableNonce();
@@ -106,13 +106,121 @@ class InlineCodePolicyTest extends UnitTestCase
         self::assertSame(0, $nonce->countInline());
     }
 
-    /**
-     * @test
-     */
+    #[Test]
+    public function aTagInsideTheTextOfAScriptIsNoElement(): void
+    {
+        self::assertSame(
+            '<script nonce="script-nonce">var s = "<script>"; var t = "<style>";</script><p>x</p>',
+            InlineCodePolicy::addNonce('<script>var s = "<script>"; var t = "<style>";</script><p>x</p>', $this->nonceFor())
+        );
+    }
+
+    #[Test]
+    public function aLongerTagNameIsNoScriptOrStyleElement(): void
+    {
+        $html = '<script-x>a</script-x><style-foo>b</style-foo><scriptx>';
+
+        self::assertSame($html, InlineCodePolicy::addNonce($html, $this->nonceFor()));
+    }
+
+    #[Test]
+    public function aScriptWithASlashSeparatedSourceGetsNoNonce(): void
+    {
+        $html = '<script/src=//cdn.example/x.js></script>';
+
+        self::assertSame($html, InlineCodePolicy::addNonce($html, $this->nonceFor()));
+    }
+
+    #[Test]
+    public function aQuotedValueIsNoAttributeName(): void
+    {
+        self::assertSame(
+            '<script data-x="a src=b" nonce="script-nonce">y()</script>',
+            InlineCodePolicy::addNonce('<script data-x="a src=b">y()</script>', $this->nonceFor())
+        );
+    }
+
+    #[Test]
+    public function tagAndAttributeNamesAreMatchedWithoutRegardToCase(): void
+    {
+        self::assertSame(
+            '<SCRIPT nonce="script-nonce">a("</p>")</SCRIPT><script NONCE="x"></script><script SRC="/a.js"></script>',
+            InlineCodePolicy::addNonce(
+                '<SCRIPT>a("</p>")</SCRIPT><script NONCE="x"></script><script SRC="/a.js"></script>',
+                $this->nonceFor()
+            )
+        );
+    }
+
+    #[Test]
+    public function anUnterminatedScriptKeepsItsText(): void
+    {
+        self::assertSame('<script nonce="script-nonce">a(', InlineCodePolicy::addNonce('<script>a(', $this->nonceFor()));
+    }
+
+    #[Test]
+    public function theTextOfScriptsAndStylesHoldsNoEventHandlers(): void
+    {
+        $html = '<script>var h = \'<a onclick="evil()">\';</script><style>a[onclick="x"]{}</style><a onclick="ok()">x</a>';
+
+        self::assertSame(['ok()'], InlineCodePolicy::findEventHandlers($html));
+    }
+
+    #[Test]
+    public function emptyHandlersAreSkippedAndAnyWhitespaceMayPrecedeAnAttribute(): void
+    {
+        $html = "<a onclick=\"\" onfocus=''>x</a><a\tonblur=\"b()\">y</a><a\nonload=\"c()\">z</a>";
+
+        self::assertSame(['b()', 'c()'], InlineCodePolicy::findEventHandlers($html));
+    }
+
+    #[Test]
+    public function rewriteConsumesTheNonceUnderTheDirectiveOfEachElement(): void
+    {
+        $nonce = new ConsumableNonce();
+
+        InlineCodePolicy::rewrite('<script>a()</script><script>b()</script><style>c{}</style>', $nonce, static function (): void {
+        });
+
+        self::assertSame(2, $nonce->countInline(Directive::ScriptSrcElem));
+        self::assertSame(1, $nonce->countInline(Directive::StyleSrcElem));
+    }
+
+    #[Test]
+    public function withAnEnforcedPolicyTheNonceIsUsedAndTheHandlerHashReachesTheScriptAttributeDirective(): void
+    {
+        $policyBag = new PolicyBag(
+            Scope::frontend(),
+            new Map(),
+            new Behavior(),
+            new ConsumableNonce(),
+            new DirectiveHashCollection(new ResourceHashCollection(
+                new NullLogger(),
+                self::createStub(SystemResourceFactory::class),
+                self::createStub(FrontendInterface::class)
+            ))
+        );
+        $request = self::createStub(ServerRequestInterface::class);
+        $request->method('getAttribute')->willReturnMap([['csp.policyBag', null, $policyBag]]);
+
+        $html = (new InlineCodePolicy())->apply('<a onclick="y()">x</a><script>z()</script>', $request);
+
+        self::assertSame(
+            '<a onclick="y()">x</a><script nonce="' . $policyBag->nonce->value . '">z()</script>',
+            $html
+        );
+        $collections = $policyBag->directiveHashCollection->asMutationCollections();
+        self::assertCount(1, $collections);
+        self::assertCount(1, $collections[0]->mutations);
+        self::assertSame(Directive::ScriptSrcAttr, $collections[0]->mutations[0]->directive);
+        self::assertEquals([HashValue::hash('y()')], $collections[0]->mutations[0]->sources);
+    }
+
+    #[Test]
     public function withoutAnEnforcedPolicyTheHtmlStaysAsItIs(): void
     {
-        $request = $this->createMock(ServerRequestInterface::class);
-        $request->method('getAttribute')->with('csp.policyBag')->willReturn(null);
+        $request = self::createStub(ServerRequestInterface::class);
+        $request->method('getAttribute')->willReturn(null);
         $html = '<script>x()</script><a onclick="y()">z</a>';
 
         self::assertSame($html, (new InlineCodePolicy())->apply($html, $request));

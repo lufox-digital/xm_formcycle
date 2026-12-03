@@ -15,17 +15,14 @@ return Map::fromEntries([
     Scope::frontend(),
 
     new MutationCollection(
+        // The inline code of an embedded form gets the nonce of the request or,
+        // for event handlers, its hash added to the policy (InlineCodePolicy), so
+        // neither script-src nor style-src-elem needs 'unsafe-inline'. Append
+        // keeps the attribute directive from inheriting the sources of script-src.
         new Mutation(
-            MutationMode::Set,
-            Directive::ScriptSrc,
-            SourceKeyword::self,
-            SourceKeyword::unsafeInline
-        ),
-        new Mutation(
-            MutationMode::Set,
-            Directive::StyleSrcElem,
-            SourceKeyword::self,
-            SourceKeyword::unsafeInline
+            MutationMode::Append,
+            Directive::ScriptSrcAttr,
+            SourceKeyword::unsafeHashes
         ),
         new Mutation(
             MutationMode::Extend,

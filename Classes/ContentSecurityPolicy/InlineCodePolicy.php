@@ -13,9 +13,11 @@ use TYPO3\CMS\Core\Security\ContentSecurityPolicy\Middleware\PolicyBag;
  */
 final class InlineCodePolicy
 {
-    private const TAG_PATTERN = '/<(?<name>script|style)(?<attributes>(?:"[^"]*"|\'[^\']*\'|[^\'">])*)>/i';
+    // Possessive quantifiers keep the matcher iterative: a form document is large
+    // and a backtracking match exhausts the JIT stack of PCRE.
+    private const TAG_PATTERN = '/<(?<name>script|style)(?<attributes>(?:"[^"]*+"|\'[^\']*+\'|[^\'">]++)*+)>/i';
 
-    private const ATTRIBUTE_TAG_PATTERN = '/<[a-z][^\s>\/]*(?:"[^"]*"|\'[^\']*\'|[^\'">])*>/i';
+    private const ATTRIBUTE_TAG_PATTERN = '/<[a-z][^\s>\/]*+(?:"[^"]*+"|\'[^\']*+\'|[^\'">]++)*+>/i';
 
     private const HANDLER_PATTERN = '/\son[a-z]+\s*=\s*(?:"(?<double>[^"]*)"|\'(?<single>[^\']*)\')/i';
 
@@ -50,7 +52,7 @@ final class InlineCodePolicy
      */
     public static function addNonce(string $html, callable $nonceForTag): string
     {
-        return (string)preg_replace_callback(
+        $result = preg_replace_callback(
             self::TAG_PATTERN,
             static function (array $match) use ($nonceForTag): string {
                 $attributes = $match['attributes'];
@@ -70,6 +72,10 @@ final class InlineCodePolicy
             },
             $html
         );
+
+        // The HTML is kept as it is when the match fails, the policy then blocks
+        // the inline code instead of the form disappearing.
+        return $result ?? $html;
     }
 
     /**
@@ -81,7 +87,9 @@ final class InlineCodePolicy
     public static function findEventHandlers(string $html): array
     {
         $handlers = [];
-        preg_match_all(self::ATTRIBUTE_TAG_PATTERN, $html, $tags);
+        if (preg_match_all(self::ATTRIBUTE_TAG_PATTERN, $html, $tags) === false) {
+            return [];
+        }
         foreach ($tags[0] as $tag) {
             preg_match_all(self::HANDLER_PATTERN, $tag, $matches, PREG_SET_ORDER);
             foreach ($matches as $match) {

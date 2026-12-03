@@ -16,13 +16,13 @@ return Map::fromEntries([
 
     new MutationCollection(
         new Mutation(
-            MutationMode::Set,
+            MutationMode::Extend,
             Directive::ScriptSrc,
             SourceKeyword::self,
             SourceKeyword::unsafeInline
         ),
         new Mutation(
-            MutationMode::Set,
+            MutationMode::Extend,
             Directive::StyleSrcElem,
             SourceKeyword::self,
             SourceKeyword::unsafeInline

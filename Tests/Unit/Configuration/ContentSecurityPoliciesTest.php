@@ -6,6 +6,7 @@ use TYPO3\CMS\Core\Security\ContentSecurityPolicy\Directive;
 use TYPO3\CMS\Core\Security\ContentSecurityPolicy\Mutation;
 use TYPO3\CMS\Core\Security\ContentSecurityPolicy\MutationCollection;
 use TYPO3\CMS\Core\Security\ContentSecurityPolicy\MutationMode;
+use TYPO3\CMS\Core\Security\ContentSecurityPolicy\SourceKeyword;
 use TYPO3\CMS\Core\Type\Map;
 use TYPO3\TestingFramework\Core\Unit\UnitTestCase;
 
@@ -32,21 +33,37 @@ class ContentSecurityPoliciesTest extends UnitTestCase
     /**
      * @test
      */
-    public function scriptAndStyleDirectivesAreExtendedNotReplaced(): void
+    public function noMutationReplacesADirective(): void
+    {
+        foreach ($this->loadMutations() as $mutation) {
+            self::assertNotSame(MutationMode::Set, $mutation->mode, $mutation->directive->value);
+        }
+    }
+
+    /**
+     * @test
+     */
+    public function scriptAndStyleElementDirectivesAreNotWeakenedWithUnsafeInline(): void
+    {
+        foreach ($this->loadMutations() as $mutation) {
+            if (in_array($mutation->directive, [Directive::ScriptSrc, Directive::StyleSrcElem], true)) {
+                self::assertNotContains(SourceKeyword::unsafeInline, $mutation->sources, $mutation->directive->value);
+            }
+        }
+    }
+
+    /**
+     * @test
+     */
+    public function eventHandlerHashesAreAppendedToTheAttributeDirectiveOnly(): void
     {
         $modes = [];
         foreach ($this->loadMutations() as $mutation) {
-            if (in_array($mutation->directive, [Directive::ScriptSrc, Directive::StyleSrcElem], true)) {
-                $modes[$mutation->directive->value] = $mutation->mode;
+            if ($mutation->directive === Directive::ScriptSrcAttr) {
+                $modes[] = [$mutation->mode, $mutation->sources];
             }
         }
 
-        self::assertSame(
-            [
-                Directive::ScriptSrc->value => MutationMode::Extend,
-                Directive::StyleSrcElem->value => MutationMode::Extend,
-            ],
-            $modes,
-        );
+        self::assertSame([[MutationMode::Append, [SourceKeyword::unsafeHashes]]], $modes);
     }
 }

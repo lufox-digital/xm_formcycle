@@ -5,17 +5,29 @@ namespace Xima\XmFormcycle\DataProcessing;
 use TYPO3\CMS\Core\Page\PageRenderer;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
+use Xima\XmFormcycle\ContentSecurityPolicy\InlineCodePolicy;
 use Xima\XmFormcycle\Dto\IntegrationMode;
+use Xima\XmFormcycle\Service\FormcycleServiceFactory;
 
 class IntegratedProcessor extends AbstractProcessor
 {
+    public function __construct(
+        FormcycleServiceFactory $formcycleServiceFactory,
+        private readonly InlineCodePolicy $inlineCodePolicy,
+    ) {
+        parent::__construct($formcycleServiceFactory);
+    }
+
     public function subProcess(
         ContentObjectRenderer $cObj,
         array $contentObjectConfiguration,
         array $processorConfiguration,
         array $processedData
     ): array {
-        $form = $this->formcycleService->getFormHtml($this->settings);
+        $form = $this->inlineCodePolicy->apply(
+            $this->formcycleService->getFormHtml($this->settings),
+            $cObj->getRequest()
+        );
 
         /** @var PageRenderer $pageRenderer */
         $pageRenderer = GeneralUtility::makeInstance(PageRenderer::class);

@@ -64,6 +64,12 @@ behavior:
   useHash: true
 ```
 
+A script of a form that adds a script or style element at runtime (for example
+`$('<style>').text(...)`) has to give that element the nonce of the running
+script. Read it while the script runs, `document.currentScript.nonce`, because
+the property is empty in a callback that runs later, and assign it to the new
+element's `nonce` property.
+
 ### Form import
 
 By default the extension fetches the list of available forms from the formcycle

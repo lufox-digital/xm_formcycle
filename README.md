@@ -64,6 +64,11 @@ behavior:
   useHash: true
 ```
 
+The nonce and the handler hashes apply to the integrated mode. The AJAX modes
+load the form on the client and insert it with jQuery, so a site with a strict
+policy has to allow the inline code of such a form itself. The iFrame mode needs
+no inline code on the page, only the frame source that the extension adds.
+
 A script of a form that adds a script or style element at runtime (for example
 `$('<style>').text(...)`) has to give that element the nonce of the running
 script. Read it while the script runs, `document.currentScript.nonce`, because

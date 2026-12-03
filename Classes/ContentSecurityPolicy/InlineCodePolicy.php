@@ -3,6 +3,7 @@
 namespace Xima\XmFormcycle\ContentSecurityPolicy;
 
 use Psr\Http\Message\ServerRequestInterface;
+use TYPO3\CMS\Core\Security\ContentSecurityPolicy\ConsumableNonce;
 use TYPO3\CMS\Core\Security\ContentSecurityPolicy\Directive;
 use TYPO3\CMS\Core\Security\ContentSecurityPolicy\Middleware\PolicyBag;
 
@@ -32,13 +33,31 @@ final class InlineCodePolicy
             return $html;
         }
 
+        return self::rewrite(
+            $html,
+            $policyBag->nonce,
+            static fn (string $handler) => $policyBag->directiveHashCollection->addInlineHash(
+                Directive::ScriptSrcAttr,
+                $handler
+            )
+        );
+    }
+
+    /**
+     * Gives the inline elements the nonce and reports every inline event handler
+     * to the callback, which registers its hash.
+     *
+     * @param callable(string): void $registerHandlerHash
+     */
+    public static function rewrite(string $html, ConsumableNonce $nonce, callable $registerHandlerHash): string
+    {
         foreach (self::findEventHandlers($html) as $handler) {
-            $policyBag->directiveHashCollection->addInlineHash(Directive::ScriptSrcAttr, $handler);
+            $registerHandlerHash($handler);
         }
 
         return self::addNonce(
             $html,
-            static fn (string $tagName): string => $policyBag->nonce->consumeInline(
+            static fn (string $tagName): string => $nonce->consumeInline(
                 strtolower($tagName) === 'script' ? Directive::ScriptSrcElem : Directive::StyleSrcElem
             )
         );

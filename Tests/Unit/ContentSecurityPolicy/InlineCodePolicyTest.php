@@ -3,6 +3,7 @@
 namespace Xima\XmFormcycle\Tests\Unit\ContentSecurityPolicy;
 
 use Psr\Http\Message\ServerRequestInterface;
+use TYPO3\CMS\Core\Security\ContentSecurityPolicy\ConsumableNonce;
 use TYPO3\TestingFramework\Core\Unit\UnitTestCase;
 use Xima\XmFormcycle\ContentSecurityPolicy\InlineCodePolicy;
 
@@ -61,6 +62,48 @@ class InlineCodePolicyTest extends UnitTestCase
             ['return false;', 'xm(this, "a")', 'a && b()'],
             InlineCodePolicy::findEventHandlers($html)
         );
+    }
+
+    /**
+     * @test
+     */
+    public function rewriteNoncesInlineElementsAndReportsEveryHandlerOnce(): void
+    {
+        $nonce = new ConsumableNonce();
+        $reported = [];
+        $html = '<a onclick="go()">x</a><button onclick="go()" onfocus="other()">y</button>'
+            . '<script>y()</script><style>a{}</style><script src="/a.js"></script>';
+
+        $result = InlineCodePolicy::rewrite(
+            $html,
+            $nonce,
+            static function (string $handler) use (&$reported): void {
+                $reported[] = $handler;
+            }
+        );
+
+        self::assertSame(['go()', 'other()'], $reported);
+        self::assertSame(
+            '<a onclick="go()">x</a><button onclick="go()" onfocus="other()">y</button>'
+            . '<script nonce="' . $nonce->value . '">y()</script>'
+            . '<style nonce="' . $nonce->value . '">a{}</style><script src="/a.js"></script>',
+            $result
+        );
+        self::assertSame(2, $nonce->countInline());
+    }
+
+    /**
+     * @test
+     */
+    public function rewriteLeavesADocumentWithoutInlineCodeUntouchedAndConsumesNothing(): void
+    {
+        $nonce = new ConsumableNonce();
+        $html = '<p>text</p><script src="/a.js"></script>';
+
+        self::assertSame($html, InlineCodePolicy::rewrite($html, $nonce, static function (): void {
+            self::fail('no handler expected');
+        }));
+        self::assertSame(0, $nonce->countInline());
     }
 
     /**

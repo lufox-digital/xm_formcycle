@@ -20,7 +20,8 @@ them into your TYPO3 site.
 ## Requirements
 
 * formcycle version 8 + installed plugin `Formularliste`
-* PHP 8.1+
+* PHP 8.2+
+* TYPO3 14.3
 
 ## Installation
 
@@ -37,7 +38,7 @@ composer require xima/xima-typo3-formcycle
 Download the zip file from
 [TYPO3 extension repository (TER)](https://extensions.typo3.org/extension/xm_formcycle).
 
-## Configuration in TYPO3 v13
+## Configuration
 
 The configuration of formcycle has been moved to
 the [Site Sets](https://docs.typo3.org/m/typo3/reference-coreapi/main/en-us/ApiOverview/SiteHandling/SiteSets.html). Just add the Formcycle
@@ -48,6 +49,20 @@ Site Set to your Site Configuration:
 After that, you can enter your Formcycle credentials via the Site Settings module:
 
 ![Site settings](./Documentation/Images/site_settings.png)
+
+### Content Security Policy
+
+The integrated mode embeds the whole HTML document of a form, with inline scripts,
+inline styles and inline event handlers. The extension adds the formcycle server to
+the policy of the site and does not weaken it with `'unsafe-inline'`. Inline scripts
+and styles of a form get the nonce of the request. The hash of every inline event
+handler is added to `script-src-attr`, which TYPO3 takes into the policy only when
+the site enables hashes in its `csp.yaml`:
+
+```yaml
+behavior:
+  useHash: true
+```
 
 ### Form import
 
@@ -82,14 +97,7 @@ scheduler) to keep the local data in sync.
 ### Route Enhancer
 
 The route enhancer provides SEO-friendly URLs for the form detail view
-(`/{form_id}`). In v14 it is loaded automatically via the site set. In v13 you
-need to import the route enhancer configuration into your site configuration
-manually:
-
-```yaml
-imports:
-    - { resource: 'EXT:xm_formcycle/Configuration/Sets/Formcycle/route-enhancers.yaml' }
-```
+(`/{form_id}`). It is loaded automatically via the site set.
 
 ### Link wizard page restriction
 To restrict the page tree in the link wizard to only show pages with formcycle form records, you can set it in you page TSconfig of your sitepackage:

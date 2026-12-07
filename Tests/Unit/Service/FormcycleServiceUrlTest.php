@@ -110,7 +110,12 @@ class FormcycleServiceUrlTest extends UnitTestCase
 
     public function testAPageWithoutTranslationIsLinkedInTheDefaultLanguage(): void
     {
-        $this->addPageRepository(false);
+        // the real suitability check runs, only the page record is given
+        $GLOBALS['TYPO3_CONF_VARS']['FE']['hidePagesIfNotTranslatedByDefault'] = false;
+        $pageRepository = $this->createPartialMock(PageRepository::class, ['getPage_noCheck']);
+        $pageRepository->expects(self::once())->method('getPage_noCheck')->with(10)
+            ->willReturn(['uid' => 10, 'sys_language_uid' => 0, 'l18n_cfg' => 0]);
+        GeneralUtility::addInstance(PageRepository::class, $pageRepository);
         $settings = $this->makeSettings();
         $settings->languageId = 1;
         $settings->successPid = 10;

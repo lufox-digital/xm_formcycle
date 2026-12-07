@@ -32,8 +32,8 @@ abstract class AbstractProcessor implements DataProcessorInterface
         $params = $cObj->getRequest()->getAttribute('routing');
         $formId = $params->get('xfc_form');
 
-        if (!empty($formId)) {
-            $this->settings->formId = (string)$formId;
+        if (is_string($formId) && ElementSettings::isValidFormId($formId)) {
+            $this->settings->formId = $formId;
         }
 
         $this->formcycleService = $this->formcycleServiceFactory->createFromPageUid($cObj->data['pid']);

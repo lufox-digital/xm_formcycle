@@ -227,14 +227,14 @@ final readonly class FormcycleService
 
     /**
      * Falls back to the default language when the site of the element does not have the language of the
-     * request or the target page is not available in it, a link in that language would not resolve
+     * request enabled or the target page is not available in it, a link in that language would not resolve
      */
     private function resolveLinkLanguageId(int $pageUid, int $languageId): int
     {
         $defaultLanguageId = $this->site->getDefaultLanguage()->getLanguageId();
         $language = $this->site->getAllLanguages()[$languageId] ?? null;
 
-        if ($language === null || $languageId === $defaultLanguageId) {
+        if ($language === null || !$language->enabled() || $languageId === $defaultLanguageId) {
             return $defaultLanguageId;
         }
 

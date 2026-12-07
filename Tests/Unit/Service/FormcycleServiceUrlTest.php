@@ -45,7 +45,8 @@ class FormcycleServiceUrlTest extends UnitTestCase
         $site->method('getRouter')->willReturn($router);
         $german = new SiteLanguage(0, 'de_DE.UTF-8', new Uri('/'), []);
         $english = new SiteLanguage(1, 'en_GB.UTF-8', new Uri('/en/'), ['fallbackType' => 'strict']);
-        $site->method('getAllLanguages')->willReturn([0 => $german, 1 => $english]);
+        $french = new SiteLanguage(2, 'fr_FR.UTF-8', new Uri('/fr/'), ['enabled' => false]);
+        $site->method('getAllLanguages')->willReturn([0 => $german, 1 => $english, 2 => $french]);
         $site->method('getDefaultLanguage')->willReturn($german);
 
         $connectionPool = self::createStub(ConnectionPool::class);
@@ -123,6 +124,17 @@ class FormcycleServiceUrlTest extends UnitTestCase
     {
         $settings = $this->makeSettings();
         $settings->languageId = 7;
+        $settings->successPid = 10;
+
+        parse_str((string)parse_url($this->subject->getIntegratedFormUrl($settings), PHP_URL_QUERY), $query);
+
+        self::assertSame('https://example.org/0/10', $query['xfc-pp-success-url']);
+    }
+
+    public function testALanguageDisabledOnTheSiteIsLinkedInTheDefaultLanguage(): void
+    {
+        $settings = $this->makeSettings();
+        $settings->languageId = 2;
         $settings->successPid = 10;
 
         parse_str((string)parse_url($this->subject->getIntegratedFormUrl($settings), PHP_URL_QUERY), $query);

@@ -2,6 +2,7 @@
 
 namespace Xima\XmFormcycle\Dto;
 
+use TYPO3\CMS\Core\Utility\MathUtility;
 use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
 use TYPO3\CMS\Frontend\ContentObject\Exception\ContentRenderingException;
 
@@ -23,6 +24,17 @@ class ElementSettings
 
     public string $language = '';
 
+    // the router takes the language as ID, a locale string would resolve to the default language
+    public int $languageId = 0;
+
+    /**
+     * The ID becomes a path segment of the request to the Formcycle server, so only a number is safe there
+     */
+    public static function isValidFormId(string $formId): bool
+    {
+        return MathUtility::canBeInterpretedAsInteger($formId) && (int)$formId > 0;
+    }
+
     public static function createFromContentElement(
         ContentObjectRenderer $cObj,
     ): self {
@@ -30,7 +42,9 @@ class ElementSettings
         $settings->formId = $cObj->data['tx_xmformcycle_form_id'] ?? '';
 
         try {
-            $settings->language = (string)$cObj->getRequest()->getAttribute('language')->getLocale();
+            $siteLanguage = $cObj->getRequest()->getAttribute('language');
+            $settings->language = (string)$siteLanguage->getLocale();
+            $settings->languageId = $siteLanguage->getLanguageId();
         } catch (\Error|ContentRenderingException) {
         }
 

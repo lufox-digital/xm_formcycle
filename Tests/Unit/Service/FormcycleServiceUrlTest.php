@@ -4,6 +4,8 @@ namespace Xima\XmFormcycle\Tests\Unit\Service;
 
 use TYPO3\CMS\Core\Cache\Frontend\FrontendInterface;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\Http\Uri;
+use TYPO3\CMS\Core\Routing\RouterInterface;
 use TYPO3\CMS\Core\Settings\Settings;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\Entity\SiteSettings;
@@ -20,9 +22,9 @@ class FormcycleServiceUrlTest extends UnitTestCase
     {
         parent::setUp();
 
-        $cache = $this->createMock(FrontendInterface::class);
+        $cache = self::createStub(FrontendInterface::class);
 
-        $site = $this->createMock(Site::class);
+        $site = self::createStub(Site::class);
         $site->method('getSettings')->willReturn(
             SiteSettings::create(new Settings([
                 'formcycle.clientId' => '1',
@@ -31,7 +33,15 @@ class FormcycleServiceUrlTest extends UnitTestCase
             ]))
         );
 
-        $connectionPool = $this->createMock(ConnectionPool::class);
+        $router = self::createStub(RouterInterface::class);
+        $router->method('generateUri')->willReturnCallback(
+            static fn ($pageUid, array $parameters = []): Uri => new Uri(
+                'https://example.org/' . $parameters['_language'] . '/' . $pageUid
+            )
+        );
+        $site->method('getRouter')->willReturn($router);
+
+        $connectionPool = self::createStub(ConnectionPool::class);
 
         $factory = new FormcycleServiceFactory($cache, $connectionPool);
         $this->subject = $factory->createFromSite($site);
@@ -70,6 +80,20 @@ class FormcycleServiceUrlTest extends UnitTestCase
         $url = $this->subject->getIframeUrl($this->makeSettings('foo=bar&baz=qux'));
         self::assertStringContainsString('foo=bar', $url);
         self::assertStringContainsString('baz=qux', $url);
+    }
+
+    public function testSuccessAndErrorLinksUseTheLanguageOfThePage(): void
+    {
+        $settings = $this->makeSettings();
+        $settings->language = 'en_GB.UTF-8';
+        $settings->languageId = 1;
+        $settings->successPid = 10;
+        $settings->errorPid = 11;
+
+        parse_str((string)parse_url($this->subject->getIntegratedFormUrl($settings), PHP_URL_QUERY), $query);
+
+        self::assertSame('https://example.org/1/10', $query['xfc-pp-success-url']);
+        self::assertSame('https://example.org/1/11', $query['xfc-pp-error-url']);
     }
 
     public function testEmptyAdditionalParamsDoNotCorruptUrl(): void

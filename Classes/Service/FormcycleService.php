@@ -194,11 +194,11 @@ final readonly class FormcycleService
         ];
 
         if ($settings->successPid) {
-            $params['xfc-pp-success-url'] = $this->generateAbsoluteUri($settings->successPid, $settings->language);
+            $params['xfc-pp-success-url'] = $this->generateAbsoluteUri($settings->successPid, $settings->languageId);
         }
 
         if ($settings->errorPid) {
-            $params['xfc-pp-error-url'] = $this->generateAbsoluteUri($settings->errorPid, $settings->language);
+            $params['xfc-pp-error-url'] = $this->generateAbsoluteUri($settings->errorPid, $settings->languageId);
         }
 
         if ($settings->additionalParameters !== '') {
@@ -209,11 +209,11 @@ final readonly class FormcycleService
         return $params;
     }
 
-    protected function generateAbsoluteUri(int $pageUid, string $language): string
+    protected function generateAbsoluteUri(int $pageUid, int $languageId): string
     {
         $uri = $this->site->getRouter()->generateUri(
             $pageUid,
-            ['_language' => $language]
+            ['_language' => $languageId]
         );
         // fix for sites without absolute uri
         if (empty($uri->getHost()) || empty($uri->getScheme())) {

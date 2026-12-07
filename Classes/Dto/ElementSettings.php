@@ -23,6 +23,9 @@ class ElementSettings
 
     public string $language = '';
 
+    // the router takes the language as ID, a locale string would resolve to the default language
+    public int $languageId = 0;
+
     public static function createFromContentElement(
         ContentObjectRenderer $cObj,
     ): self {
@@ -30,7 +33,9 @@ class ElementSettings
         $settings->formId = $cObj->data['tx_xmformcycle_form_id'] ?? '';
 
         try {
-            $settings->language = (string)$cObj->getRequest()->getAttribute('language')->getLocale();
+            $siteLanguage = $cObj->getRequest()->getAttribute('language');
+            $settings->language = (string)$siteLanguage->getLocale();
+            $settings->languageId = $siteLanguage->getLanguageId();
         } catch (\Error|ContentRenderingException) {
         }
 

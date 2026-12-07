@@ -4,11 +4,14 @@ namespace Xima\XmFormcycle\Tests\Unit\Service;
 
 use TYPO3\CMS\Core\Cache\Frontend\FrontendInterface;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\Domain\Repository\PageRepository;
 use TYPO3\CMS\Core\Http\Uri;
 use TYPO3\CMS\Core\Routing\RouterInterface;
 use TYPO3\CMS\Core\Settings\Settings;
 use TYPO3\CMS\Core\Site\Entity\Site;
+use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
 use TYPO3\CMS\Core\Site\Entity\SiteSettings;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\TestingFramework\Core\Unit\UnitTestCase;
 use Xima\XmFormcycle\Dto\ElementSettings;
 use Xima\XmFormcycle\Dto\IntegrationMode;
@@ -40,6 +43,10 @@ class FormcycleServiceUrlTest extends UnitTestCase
             )
         );
         $site->method('getRouter')->willReturn($router);
+        $german = new SiteLanguage(0, 'de_DE.UTF-8', new Uri('/'), []);
+        $english = new SiteLanguage(1, 'en_GB.UTF-8', new Uri('/en/'), ['fallbackType' => 'strict']);
+        $site->method('getAllLanguages')->willReturn([0 => $german, 1 => $english]);
+        $site->method('getDefaultLanguage')->willReturn($german);
 
         $connectionPool = self::createStub(ConnectionPool::class);
 
@@ -84,6 +91,9 @@ class FormcycleServiceUrlTest extends UnitTestCase
 
     public function testSuccessAndErrorLinksUseTheLanguageOfThePage(): void
     {
+        $this->addPageRepository(true);
+        $this->addPageRepository(true);
+
         $settings = $this->makeSettings();
         $settings->language = 'en_GB.UTF-8';
         $settings->languageId = 1;
@@ -94,6 +104,38 @@ class FormcycleServiceUrlTest extends UnitTestCase
 
         self::assertSame('https://example.org/1/10', $query['xfc-pp-success-url']);
         self::assertSame('https://example.org/1/11', $query['xfc-pp-error-url']);
+        self::assertSame('en_GB.UTF-8', $query['lang']);
+    }
+
+    public function testAPageWithoutTranslationIsLinkedInTheDefaultLanguage(): void
+    {
+        $this->addPageRepository(false);
+        $settings = $this->makeSettings();
+        $settings->languageId = 1;
+        $settings->successPid = 10;
+
+        parse_str((string)parse_url($this->subject->getIntegratedFormUrl($settings), PHP_URL_QUERY), $query);
+
+        self::assertSame('https://example.org/0/10', $query['xfc-pp-success-url']);
+    }
+
+    public function testALanguageTheSiteDoesNotHaveIsLinkedInTheDefaultLanguage(): void
+    {
+        $settings = $this->makeSettings();
+        $settings->languageId = 7;
+        $settings->successPid = 10;
+
+        parse_str((string)parse_url($this->subject->getIntegratedFormUrl($settings), PHP_URL_QUERY), $query);
+
+        self::assertSame('https://example.org/0/10', $query['xfc-pp-success-url']);
+    }
+
+    private function addPageRepository(bool $suitableForLanguage): void
+    {
+        $pageRepository = self::createStub(PageRepository::class);
+        $pageRepository->method('getPage_noCheck')->willReturn(['uid' => 10]);
+        $pageRepository->method('isPageSuitableForLanguage')->willReturn($suitableForLanguage);
+        GeneralUtility::addInstance(PageRepository::class, $pageRepository);
     }
 
     public function testEmptyAdditionalParamsDoNotCorruptUrl(): void

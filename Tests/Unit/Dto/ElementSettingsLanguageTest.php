@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Xima\XmFormcycle\Tests\Unit\Dto;
 
 use PHPUnit\Framework\Attributes\Test;
@@ -18,7 +20,7 @@ class ElementSettingsLanguageTest extends UnitTestCase
         $language = new SiteLanguage(1, 'en_GB.UTF-8', new Uri('/en/'), []);
 
         $request = self::createStub(ServerRequestInterface::class);
-        $request->method('getAttribute')->willReturn($language);
+        $request->method('getAttribute')->willReturnMap([['language', null, $language]]);
 
         $contentObject = self::createStub(ContentObjectRenderer::class);
         $contentObject->method('getRequest')->willReturn($request);

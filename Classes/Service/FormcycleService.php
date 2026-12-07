@@ -8,7 +8,9 @@ use JsonException;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
 use TYPO3\CMS\Core\Cache\Frontend\FrontendInterface;
+use TYPO3\CMS\Core\Context\LanguageAspectFactory;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\Domain\Repository\PageRepository;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use Xima\XmFormcycle\Dto\ElementSettings;
@@ -213,7 +215,7 @@ final readonly class FormcycleService
     {
         $uri = $this->site->getRouter()->generateUri(
             $pageUid,
-            ['_language' => $languageId]
+            ['_language' => $this->resolveLinkLanguageId($pageUid, $languageId)]
         );
         // fix for sites without absolute uri
         if (empty($uri->getHost()) || empty($uri->getScheme())) {
@@ -221,6 +223,28 @@ final readonly class FormcycleService
             $uri = $uri->withScheme('https');
         }
         return (string)$uri;
+    }
+
+    /**
+     * Falls back to the default language when the site of the element does not have the language of the
+     * request or the target page is not available in it, a link in that language would not resolve
+     */
+    private function resolveLinkLanguageId(int $pageUid, int $languageId): int
+    {
+        $defaultLanguageId = $this->site->getDefaultLanguage()->getLanguageId();
+        $language = $this->site->getAllLanguages()[$languageId] ?? null;
+
+        if ($language === null || $languageId === $defaultLanguageId) {
+            return $defaultLanguageId;
+        }
+
+        $pageRepository = GeneralUtility::makeInstance(PageRepository::class);
+        $isAvailable = $pageRepository->isPageSuitableForLanguage(
+            $pageRepository->getPage_noCheck($pageUid),
+            LanguageAspectFactory::createFromSiteLanguage($language)
+        );
+
+        return $isAvailable ? $languageId : $defaultLanguageId;
     }
 
     public function getAjaxUrl(ElementSettings $settings): string

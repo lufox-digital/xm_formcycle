@@ -15,6 +15,6 @@ return Map::fromEntries([
     Scope::frontend(),
     new MutationCollection(
         new Mutation(MutationMode::Extend, Directive::ScriptSrc, new UriValue('https://scripts.example.org'), SourceKeyword::strictDynamic),
-        new Mutation(MutationMode::Extend, Directive::StyleSrcElem, new UriValue('https://styles.example.org')),
+        new Mutation(MutationMode::Extend, Directive::StyleSrcElem, new UriValue('https://styles.example.org'), SourceKeyword::nonceProxy),
     ),
 ]);

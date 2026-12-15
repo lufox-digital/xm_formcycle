@@ -80,9 +80,11 @@ final class StrictContentSecurityPolicyTest extends FunctionalTestCase
         $response = $this->executeFrontendSubRequest(new InternalRequest('http://localhost/single'));
         $body = (string)$response->getBody();
 
-        $header = $response->getHeaderLine('Content-Security-Policy');
-        self::assertStringContainsString("'nonce-" . $this->nonceOf('/<script nonce="([^"]+)">document\.querySelectorAll\(/', $body) . "'", $header);
-        self::assertStringContainsString("'nonce-" . $this->nonceOf('/<style nonce="([^"]+)">\.xfc-mock-form/', $body) . "'", $header);
+        $directives = $this->parsePolicy($response->getHeaderLine('Content-Security-Policy'));
+        $scriptNonce = $this->nonceOf('/<script nonce="([^"]+)">document\.querySelectorAll\(/', $body);
+        $styleNonce = $this->nonceOf('/<style nonce="([^"]+)">\.xfc-mock-form/', $body);
+        self::assertContains("'nonce-" . $scriptNonce . "'", $directives['script-src'] ?? []);
+        self::assertContains("'nonce-" . $styleNonce . "'", $directives['style-src-elem'] ?? []);
     }
 
     public function testEventHandlerOfTheFormIsAllowedByHash(): void
@@ -110,7 +112,7 @@ final class StrictContentSecurityPolicyTest extends FunctionalTestCase
             self::assertContains($hash, $directives['script-src-attr'] ?? [], $run . ' page');
             self::assertNotContains("'unsafe-inline'", $directives['script-src'] ?? [], $run . ' page');
             $nonce = $this->nonceOf('/<style nonce="([^"]+)">/', (string)$response->getBody());
-            self::assertStringContainsString("'nonce-" . $nonce . "'", $response->getHeaderLine('Content-Security-Policy'), $run . ' page');
+            self::assertContains("'nonce-" . $nonce . "'", $directives['style-src-elem'] ?? [], $run . ' page');
         }
     }
 

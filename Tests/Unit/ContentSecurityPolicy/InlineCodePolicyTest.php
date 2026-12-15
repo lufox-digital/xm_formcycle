@@ -248,6 +248,15 @@ class InlineCodePolicyTest extends UnitTestCase
     }
 
     #[Test]
+    public function handlersBehindAStartTagThatNeverEndsAreNotCollected(): void
+    {
+        // the quote after "title=" swallows the rest of the document, so the second paragraph is no tag of its own
+        $html = '<p onclick="a()">x</p><i title="x <p onclick="b()">y</p>';
+
+        self::assertSame(['a()'], InlineCodePolicy::findEventHandlers($html));
+    }
+
+    #[Test]
     public function uppercaseHandlerAttributesAreFound(): void
     {
         self::assertSame(['a()'], InlineCodePolicy::findEventHandlers('<p ONCLICK="a()">x</p>'));

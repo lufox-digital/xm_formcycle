@@ -36,6 +36,9 @@ final readonly class FormcycleService
 
     private int $localStoragePid;
 
+    /**
+     * Whether the strict policy mode applies, the site setting only counts where TYPO3 supports it.
+     */
     private bool $strictContentSecurityPolicy;
 
     private string $cacheIdentifier;

@@ -21,8 +21,8 @@ use Xima\XmFormcycle\Dto\IntegrationMode;
  * are removed from the two directives.
  *
  * With the strict setting the policy of the site stays strict instead. The data processor gives the inline code
- * of an integrated form the nonce or hash, so the listener adds only 'self', the formcycle server and
- * 'unsafe-hashes' for the event handlers.
+ * of an integrated form the nonce or hash, so where the default mode adds 'unsafe-inline' the listener adds
+ * 'self' (and the formcycle server to style-src-elem) and 'unsafe-hashes' for the event handlers.
  */
 final readonly class FrontendListener
 {
@@ -61,6 +61,10 @@ final readonly class FrontendListener
         $event->setCurrentPolicy($policy);
     }
 
+    /**
+     * The inline code of the form carries no nonce here, so it needs 'unsafe-inline', which browsers ignore next
+     * to a nonce or 'strict-dynamic'. These are removed from the two directives.
+     */
     private function allowUnsafeInline(Policy $policy, UriValue $formcycleUri): Policy
     {
         return $policy

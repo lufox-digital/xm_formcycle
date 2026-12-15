@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xima\XmFormcycle\Tests\Unit\ContentSecurityPolicy;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\NullLogger;
@@ -254,6 +255,67 @@ class InlineCodePolicyTest extends UnitTestCase
         $html = '<p onclick="a()">x</p><i title="x <p onclick="b()">y</p>';
 
         self::assertSame(['a()'], InlineCodePolicy::findEventHandlers($html));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function markupWithoutInlineCodeProvider(): iterable
+    {
+        yield 'script start in a quoted attribute value' => ['<input value="a<script>b"><p>x</p>'];
+        yield 'markup with a handler in a quoted attribute value' => ['<input name="q" value="<script></script><img src=x onerror=\'a()\'>">'];
+        yield 'style start in a single quoted attribute value' => ['<div title=\'<style>a{}</style>\'>x</div>'];
+        yield 'script in a comment' => ['<!-- <script>a()</script> --><p>x</p>'];
+        yield 'comment that never ends' => ['<p>x</p><!-- <script>a()</script>'];
+        yield 'script in a textarea' => ['<textarea><script>a()</script><a onclick="b()">x</a></textarea>'];
+        yield 'script in a title' => ['<title><script>a()</script></title>'];
+    }
+
+    #[Test]
+    #[DataProvider('markupWithoutInlineCodeProvider')]
+    public function markupThatOnlyLooksLikeInlineCodeStaysUntouched(string $html): void
+    {
+        self::assertSame($html, InlineCodePolicy::addNonce($html, $this->nonceFor()));
+        self::assertSame([], InlineCodePolicy::findEventHandlers($html));
+    }
+
+    #[Test]
+    public function aRealScriptBehindACommentOrAnAttributeValueStillGetsTheNonce(): void
+    {
+        self::assertSame(
+            '<!-- <script>a()</script> --><input value="<script>"><script nonce="script-nonce">b()</script>',
+            InlineCodePolicy::addNonce('<!-- <script>a()</script> --><input value="<script>"><script>b()</script>', $this->nonceFor())
+        );
+    }
+
+    #[Test]
+    public function aStyleKeepsNoSourceExemption(): void
+    {
+        self::assertSame(
+            '<style src="x" nonce="style-nonce">a{}</style>',
+            InlineCodePolicy::addNonce('<style src="x">a{}</style>', $this->nonceFor())
+        );
+    }
+
+    #[Test]
+    public function theTextOfAScriptThatNeverEndsHoldsNoEventHandlers(): void
+    {
+        self::assertSame([], InlineCodePolicy::findEventHandlers('<script>var h=\'<a onclick="x()">\';'));
+    }
+
+    #[Test]
+    public function handlersAreFoundAsQuotedUnquotedAndSlashSeparatedAttributes(): void
+    {
+        self::assertSame(
+            ['a()', 'b()', 'c()'],
+            InlineCodePolicy::findEventHandlers('<a onclick="a()">x</a><b onfocus=b()>y</b><i/onblur=\'c()\'>z</i>')
+        );
+    }
+
+    #[Test]
+    public function aHandlerLookalikeInsideAQuotedValueIsNoHandler(): void
+    {
+        self::assertSame(['real()'], InlineCodePolicy::findEventHandlers('<a title=" onclick=\'fake()\' " onclick="real()">x</a>'));
     }
 
     #[Test]

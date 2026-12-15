@@ -21,15 +21,14 @@ final class InlineCodePolicy
     // One pattern for both would be tried again at every later start tag after a failure, which is
     // quadratic for a document with many start tags that never end. Possessive quantifiers keep the
     // matcher iterative, because a backtracking match exhausts the JIT stack of PCRE on a large document.
-    private const ELEMENT_START_PATTERN = '/<(?<name>script|style)(?=[\s>\/])/i';
-
-    private const TAG_START_PATTERN = '/<(?<name>[a-z][^\s>\/]*+)/i';
+    private const MARKUP_START_PATTERN = '/<(?:(?<comment>!--)|(?<name>[a-z][^\s>\/]*+))/i';
 
     private const ATTRIBUTES_PATTERN = '/\G(?<attributes>(?:"[^"]*+"|\'[^\']*+\'|[^\'">]++)*+)>/';
 
-    private const QUOTED_VALUE_PATTERN = '/"[^"]*+"|\'[^\']*+\'/';
+    private const ATTRIBUTE_PATTERN = '/\G[\s\/]*+(?<name>[^\s"\'>\/=]++)(?:\s*+=\s*+(?:"(?<double>[^"]*+)"|\'(?<single>[^\']*+)\'|(?<bare>[^\s"\'=<>`]++)))?/';
 
-    private const HANDLER_PATTERN = '/\son[a-z]+\s*=\s*(?:"(?<double>[^"]*)"|\'(?<single>[^\']*)\')/i';
+    // The browser reads the text of these elements as text and never as markup.
+    private const TEXT_ELEMENTS = ['script', 'style', 'textarea', 'title'];
 
     /**
      * Whether the installed TYPO3 can register the hash of an inline event handler. The strict mode needs it,
@@ -85,137 +84,141 @@ final class InlineCodePolicy
      * Adds a nonce attribute to every inline script and style element that has
      * none. Scripts with a source are left alone, so they follow the source rules
      * of the policy. A policy with 'strict-dynamic' ignores those rules for such a
-     * script, which then needs a nonce of its own. The text of an element is never
-     * searched for tags, so a tag inside a script string stays as it is.
+     * script, which then needs a nonce of its own. Only real start tags count, the
+     * text of an element, a comment and a quoted attribute value hold none.
      *
      * @param callable(string): string $nonceForTag returns the nonce for the tag name
      */
     public static function addNonce(string $html, callable $nonceForTag): string
     {
-        return self::walkElements(
+        return self::walkTags(
             $html,
             static function (array $tag) use ($nonceForTag): string {
-                $attributes = $tag['attributes'];
-                $isScript = strtolower($tag['name']) === 'script';
-                // The browser also reads a slash as the separator of attributes, and a
-                // quoted value is no attribute name, so the check sees the names only.
-                $names = (string)preg_replace(self::QUOTED_VALUE_PATTERN, '""', $attributes);
-                if (self::hasAttribute($names, 'nonce') || ($isScript && self::hasAttribute($names, 'src'))) {
+                $name = strtolower($tag['name']);
+                if ($name !== 'script' && $name !== 'style') {
+                    return $tag['text'];
+                }
+
+                $names = array_column(self::attributes($tag['attributes']), 'name');
+                if (in_array('nonce', $names, true) || ($name === 'script' && in_array('src', $names, true))) {
                     return $tag['text'];
                 }
 
                 return sprintf(
                     '<%s%s nonce="%s">',
                     $tag['name'],
-                    $attributes,
+                    $tag['attributes'],
                     htmlspecialchars($nonceForTag($tag['name']), ENT_QUOTES)
                 );
-            },
-            true
+            }
         );
     }
 
     /**
      * Returns the decoded values of all inline event handler attributes (onclick
-     * and the like), the form the browser hashes. The text of scripts and styles
-     * holds no attributes and is skipped.
+     * and the like), the form the browser hashes. Only attributes of real start
+     * tags count. The text of an element, a comment and a quoted attribute value
+     * hold none.
      *
      * @return list<string>
      */
     public static function findEventHandlers(string $html): array
     {
-        $markup = self::walkElements($html, static fn (array $tag): string => $tag['text'], false);
-
         $handlers = [];
-        $offset = 0;
-        while (($tag = self::nextTag($markup, self::TAG_START_PATTERN, $offset)) !== null) {
-            if ($tag === false) {
-                return [];
-            }
-            preg_match_all(self::HANDLER_PATTERN, $tag['attributes'], $matches, PREG_SET_ORDER);
-            foreach ($matches as $match) {
-                $value = ($match['single'] ?? '') !== '' ? $match['single'] : ($match['double'] ?? '');
-                if ($value !== '') {
-                    $handlers[] = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        self::walkTags(
+            $html,
+            static function (array $tag) use (&$handlers): string {
+                foreach (self::attributes($tag['attributes']) as $attribute) {
+                    if ($attribute['value'] !== '' && preg_match('/^on[a-z]+$/i', $attribute['name']) === 1) {
+                        $handlers[] = html_entity_decode($attribute['value'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                    }
                 }
+
+                return $tag['text'];
             }
-            $offset = $tag['end'];
-        }
+        );
 
         return array_values(array_unique($handlers));
     }
 
-    private static function hasAttribute(string $attributeNames, string $name): bool
-    {
-        return preg_match('/(?:^|[\s\/])' . $name . '\s*=/i', $attributeNames) === 1;
-    }
-
     /**
-     * Walks the document from one script or style start tag to the next. The
-     * callback returns the replacement of a start tag. The text of the element
-     * up to its end tag is kept or dropped. A start tag that never ends swallows
-     * the rest of the document in a browser, so the rest stays as it is. A match
-     * that fails returns the HTML unchanged, so the policy blocks the inline code
-     * instead of the form disappearing.
+     * Walks the start tags of the document in order. The callback returns the replacement of a start tag.
+     * Comments and the text of script, style, textarea and title elements are skipped, as a browser reads
+     * them as text. A start tag or comment that never ends swallows the rest of the document in a browser,
+     * so the rest stays as it is. A pattern that fails with an error returns the HTML unchanged, so the
+     * policy blocks the inline code instead of the form disappearing.
      *
      * @param callable(array{name: string, attributes: string, text: string}): string $onStartTag
      */
-    private static function walkElements(string $html, callable $onStartTag, bool $keepElementText): string
+    private static function walkTags(string $html, callable $onStartTag): string
     {
         $result = '';
-        $offset = 0;
-        while (($tag = self::nextTag($html, self::ELEMENT_START_PATTERN, $offset)) !== null) {
-            if ($tag === false) {
+        $emitted = 0;
+        $position = 0;
+        while (true) {
+            $found = preg_match(self::MARKUP_START_PATTERN, $html, $markup, PREG_OFFSET_CAPTURE, $position);
+            if ($found === false) {
                 return $html;
             }
-            $result .= substr($html, $offset, $tag['start'] - $offset);
-            $result .= $onStartTag([
-                'name' => $tag['name'],
-                'attributes' => $tag['attributes'],
-                'text' => substr($html, $tag['start'], $tag['end'] - $tag['start']),
-            ]);
-
-            $end = stripos($html, '</' . $tag['name'], $tag['end']);
-            $end = $end === false ? strlen($html) : $end;
-            if ($keepElementText) {
-                $result .= substr($html, $tag['end'], $end - $tag['end']);
+            if ($found === 0) {
+                break;
             }
-            $offset = $end;
+
+            $start = $markup[0][1];
+            if ($markup['comment'][1] >= 0) {
+                $commentEnd = strpos($html, '-->', $start + 4);
+                if ($commentEnd === false) {
+                    break;
+                }
+                $position = $commentEnd + 3;
+                continue;
+            }
+
+            $attributes = preg_match(self::ATTRIBUTES_PATTERN, $html, $match, PREG_OFFSET_CAPTURE, $start + strlen($markup[0][0]));
+            if ($attributes === false) {
+                return $html;
+            }
+            if ($attributes === 0) {
+                break;
+            }
+
+            $end = $match[0][1] + strlen($match[0][0]);
+            $name = $markup['name'][0] ?? '';
+            $result .= substr($html, $emitted, $start - $emitted) . $onStartTag([
+                'name' => $name,
+                'attributes' => $match['attributes'][0],
+                'text' => substr($html, $start, $end - $start),
+            ]);
+            $emitted = $end;
+            $position = $end;
+
+            if (in_array(strtolower($name), self::TEXT_ELEMENTS, true)) {
+                $textEnd = stripos($html, '</' . $name, $end);
+                $position = $textEnd === false ? strlen($html) : $textEnd;
+            }
         }
 
-        return $result . substr($html, $offset);
+        return $result . substr($html, $emitted);
     }
 
     /**
-     * Finds the next complete start tag at or after the offset. Returns null when no tag or no
-     * further complete tag follows, and false when a pattern fails with an error.
+     * Splits the attribute text of a start tag into names and decoded values. A quoted value is read as a
+     * whole, so what looks like an attribute inside it is none. A slash separates attributes as well.
      *
-     * @return array{name: string, attributes: string, start: int, end: int}|false|null
+     * @return list<array{name: string, value: string}>
      */
-    private static function nextTag(string $html, string $startPattern, int $offset): array|false|null
+    private static function attributes(string $attributes): array
     {
-        $start = preg_match($startPattern, $html, $name, PREG_OFFSET_CAPTURE, $offset);
-        if ($start === false) {
-            return false;
-        }
-        if ($start === 0) {
-            return null;
-        }
-
-        $nameEnd = $name[0][1] + strlen($name[0][0]);
-        $attributes = preg_match(self::ATTRIBUTES_PATTERN, $html, $match, PREG_OFFSET_CAPTURE, $nameEnd);
-        if ($attributes === false) {
-            return false;
-        }
-        if ($attributes === 0) {
-            return null;
+        $result = [];
+        $offset = 0;
+        while (preg_match(self::ATTRIBUTE_PATTERN, $attributes, $match, PREG_UNMATCHED_AS_NULL, $offset) === 1) {
+            $result[] = [
+                'name' => strtolower($match['name']),
+                'value' => (string)($match['double'] ?? $match['single'] ?? $match['bare'] ?? ''),
+            ];
+            $offset += strlen($match[0]);
         }
 
-        return [
-            'name' => $name['name'][0],
-            'attributes' => $match['attributes'][0],
-            'start' => $name[0][1],
-            'end' => $match[0][1] + strlen($match[0][0]),
-        ];
+        return $result;
     }
 }

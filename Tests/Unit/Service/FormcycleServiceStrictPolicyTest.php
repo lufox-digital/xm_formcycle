@@ -8,12 +8,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use TYPO3\CMS\Core\Cache\Frontend\FrontendInterface;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Http\RequestFactory;
+use TYPO3\CMS\Core\Security\ContentSecurityPolicy\DirectiveHashCollection;
 use TYPO3\CMS\Core\Settings\Settings;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\Entity\SiteSettings;
 use TYPO3\CMS\Core\Site\SiteFinder;
 use TYPO3\TestingFramework\Core\Unit\UnitTestCase;
-use Xima\XmFormcycle\ContentSecurityPolicy\InlineCodePolicy;
 use Xima\XmFormcycle\Service\FormcycleServiceFactory;
 
 final class FormcycleServiceStrictPolicyTest extends UnitTestCase
@@ -23,7 +23,7 @@ final class FormcycleServiceStrictPolicyTest extends UnitTestCase
      */
     public static function settingProvider(): iterable
     {
-        yield 'setting on follows the support of the installed TYPO3' => [['formcycle.strictContentSecurityPolicy' => true], InlineCodePolicy::isSupported()];
+        yield 'setting on follows the collection for handler hashes of the installed TYPO3' => [['formcycle.strictContentSecurityPolicy' => true], class_exists(DirectiveHashCollection::class)];
         yield 'setting off' => [['formcycle.strictContentSecurityPolicy' => false], false];
         yield 'setting missing' => [[], false];
     }

@@ -45,6 +45,10 @@ jobs:
       - name: Run unit tests
         run: composer test:unit
 
+      - name: Run JavaScript tests
+        if: matrix.php-version == '8.4' && matrix.typo3-version == '14.3'
+        run: npm run test:js
+
   functional-tests:
     name: Functional (PHP ${{ matrix.php-version }}, TYPO3 ${{ matrix.typo3-version }})
     runs-on: ubuntu-latest

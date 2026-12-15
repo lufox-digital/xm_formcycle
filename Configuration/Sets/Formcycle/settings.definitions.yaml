@@ -42,3 +42,10 @@ settings:
       ajax_typo3: 'Ajax Typo3'
       ajax_formcycle: 'Ajax Formcycle'
       iframe: 'Iframe'
+
+  formcycle.strictContentSecurityPolicy:
+    category: Formcycle
+    label: 'Strict content security policy'
+    type: bool
+    description: 'Keep the strict policy of the site on pages with an integrated form. The inline scripts and styles of the form get the nonce of the page and its event handlers are allowed by their hash (needs useHash in the csp.yaml of the site), instead of allowing every inline code with unsafe-inline. The AJAX modes are not covered.'
+    default: false

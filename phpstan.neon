@@ -7,6 +7,10 @@ parameters:
 
 	level: 8
 
+	typo3:
+		requestGetAttributeMapping:
+			'csp.policyBag': 'TYPO3\CMS\Core\Security\ContentSecurityPolicy\Middleware\PolicyBag|null'
+
 	bootstrapFiles:
 		- vendor/autoload.php
 

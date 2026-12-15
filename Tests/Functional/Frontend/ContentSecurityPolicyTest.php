@@ -63,6 +63,24 @@ final class ContentSecurityPolicyTest extends FunctionalTestCase
         self::assertContains('https://formcycle.example.org/formcycle/', $directives['img-src'] ?? []);
     }
 
+    public function testAjaxFormGetsTheFormcycleServerAsImageSource(): void
+    {
+        $response = $this->executeFrontendSubRequest(new InternalRequest('http://localhost/ajax'));
+        $directives = $this->parsePolicy($response->getHeaderLine('Content-Security-Policy'));
+
+        self::assertContains('https://formcycle.example.org/formcycle/', $directives['img-src'] ?? []);
+        self::assertContains("'unsafe-inline'", $directives['script-src'] ?? []);
+    }
+
+    public function testFormHtmlAndScriptsStayAsFetchedWithoutTheStrictSetting(): void
+    {
+        $body = (string)$this->executeFrontendSubRequest(new InternalRequest('http://localhost/single'))->getBody();
+
+        self::assertStringContainsString('<script>document.querySelectorAll(', $body);
+        self::assertStringContainsString('<style>.xfc-mock-form', $body);
+        self::assertStringNotContainsString('jquery-nonce.js', $body);
+    }
+
     public function testNonceAndStrictDynamicDoNotDisableUnsafeInline(): void
     {
         $response = $this->executeFrontendSubRequest(new InternalRequest('http://localhost/single'));

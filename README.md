@@ -140,6 +140,24 @@ Integrated and AJAX forms are formcycle HTML with inline scripts and styles with
 the two directives on such pages. Sources of other extensions are kept; hash sources added by other extensions also
 disable `'unsafe-inline'`. Use the iFrame mode to keep a strict, nonce-based policy.
 
+### Strict policy
+
+A site whose policy must stay free of `'unsafe-inline'` sets `formcycle.strictContentSecurityPolicy` to `true` in its
+site settings. Pages with an integrated form then keep the nonce-based policy of the site and get the formcycle URL
+in the same directives as above, but not `'unsafe-inline'`:
+
+* The inline `<script>` and `<style>` elements of the form get the nonce of the page. `<script>` elements with a
+  `src` stay as they are and follow the host rules of your policy.
+* Inline event handlers (`onclick` and the like) are allowed by their hash in `script-src-attr` with
+  `'unsafe-hashes'`. TYPO3 only applies hashes when the site enables them, so set `useHash: true` in the `behavior`
+  section of the `csp.yaml` of the site. Without it these handlers stay blocked.
+* Formcycle evaluates expressions of a form at runtime with `jQuery.globalEval`, for example the label of a
+  navigation bar. That creates a script element without a nonce. The extension loads a small script after its jQuery
+  that gives `globalEval` the nonce of the page, so these expressions run. It needs the option "Include jQuery". A
+  script that an AJAX request fetches stays without the nonce.
+* The AJAX modes are not covered. The browser fetches their HTML and inserts it, so the extension cannot give it a
+  nonce and the inline code of such a form stays blocked. Use the integrated or the iFrame mode.
+
 ## Headless
 
 Headless setups can use the form selection and form links, but not the form output: formcycle forms only work

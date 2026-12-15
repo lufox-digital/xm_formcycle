@@ -6,6 +6,7 @@ namespace Xima\XmFormcycle\Tests\Functional\Frontend;
 
 use TYPO3\CMS\Core\Cache\Backend\Typo3DatabaseBackend;
 use TYPO3\CMS\Core\Cache\CacheManager;
+use TYPO3\CMS\Core\Security\ContentSecurityPolicy\Scope;
 use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequest;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 use Xima\XmFormcycle\Tests\Functional\FormcycleMockTrait;
@@ -33,6 +34,8 @@ final class ContentSecurityPolicyTest extends FunctionalTestCase
 
     protected function setUp(): void
     {
+        // The scope of a site is kept for the whole PHP process, so it must not come from an earlier test class.
+        Scope::reset();
         parent::setUp();
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/content.csv');
         $this->writeSiteConfiguration();

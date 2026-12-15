@@ -62,6 +62,7 @@ Then enter your formcycle URL and client ID in the Site Settings module:
 | `formcycle.defaultIntegrationMode` | Integration mode of content elements set to "Default"                          |
 | `formcycle.storagePid`             | Folder with the imported form records (0: load the forms from the server)      |
 | `formcycle.detailPid`              | Page that shows a form selected in a form list                                 |
+| `formcycle.strictContentSecurityPolicy` | Keeps the policy free of `'unsafe-inline'`, see [Strict policy](#strict-policy) |
 
 The site set contains the TypoScript of the content element; there is no static TypoScript template.
 
@@ -155,8 +156,11 @@ in the same directives as above, but not `'unsafe-inline'`:
   section of the `csp.yaml` of the site. Without it these handlers stay blocked.
 * Formcycle evaluates expressions of a form at runtime with `jQuery.globalEval`, for example the label of a
   navigation bar. That creates a script element without a nonce. The extension loads a small script after its jQuery
-  that gives `globalEval` the nonce of the page, so these expressions run. It needs the option "Include jQuery". A
-  script that an AJAX request fetches stays without the nonce.
+  that gives `globalEval` the nonce of the page, so these expressions run. It needs the option "Include jQuery". The
+  nonce goes to every call of `jQuery.globalEval` on the page that passes no nonce of its own. A script that an AJAX
+  request fetches stays without the nonce.
+* The inline code of a form gets the nonce and the hashes of the page, so the policy no longer protects the page
+  against script that someone injects on the formcycle server. Use the mode only with a server you trust.
 * The AJAX modes are not covered. The browser fetches their HTML and inserts it, so the extension cannot give it a
   nonce and the inline code of such a form stays blocked. Use the integrated or the iFrame mode.
 

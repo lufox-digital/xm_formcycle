@@ -133,7 +133,7 @@ integration mode:
 | Integration mode         | Policy changes                                                                                     |
 |--------------------------|----------------------------------------------------------------------------------------------------|
 | iFrame                   | formcycle URL in `frame-src`                                                                       |
-| Integrated, AJAX (both)  | formcycle URL in `connect-src`, `style-src`, `style-src-elem`, `font-src`; `'unsafe-inline'` in `script-src` and `style-src-elem` |
+| Integrated, AJAX (both)  | formcycle URL in `connect-src`, `img-src`, `style-src`, `style-src-elem`, `font-src`; `'unsafe-inline'` in `script-src` and `style-src-elem` |
 
 Integrated and AJAX forms are formcycle HTML with inline scripts and styles without a nonce, so they need
 `'unsafe-inline'`. Browsers ignore `'unsafe-inline'` next to a nonce or `'strict-dynamic'`, so these are removed from

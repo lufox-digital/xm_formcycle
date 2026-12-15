@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- The formcycle URL is allowed in `img-src` on pages with an integrated or AJAX form, so the logo and icons of a form are no longer blocked by the site policy
+
 ## [11.0.1] - 2026-12-08
 
 ### Fixed

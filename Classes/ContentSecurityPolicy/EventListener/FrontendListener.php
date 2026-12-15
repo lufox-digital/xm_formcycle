@@ -44,6 +44,7 @@ final readonly class FrontendListener
         if ($this->renderedIntegrationModes->contains(IntegrationMode::Integrated, IntegrationMode::AjaxTypo3, IntegrationMode::AjaxFormcycle)) {
             $policy = $policy
                 ->extend(Directive::ConnectSrc, $formcycleUri)
+                ->extend(Directive::ImgSrc, $formcycleUri)
                 ->extend(Directive::ScriptSrc, SourceKeyword::self, SourceKeyword::unsafeInline)
                 ->reduce(Directive::ScriptSrc, SourceKeyword::nonceProxy, SourceKeyword::strictDynamic)
                 ->extend(Directive::StyleSrc, $formcycleUri)

@@ -60,6 +60,7 @@ final class ContentSecurityPolicyTest extends FunctionalTestCase
         self::assertContains('https://styles.example.org', $directives['style-src-elem'] ?? []);
         self::assertContains("'unsafe-inline'", $directives['style-src-elem'] ?? []);
         self::assertContains('https://formcycle.example.org/formcycle/', $directives['style-src-elem'] ?? []);
+        self::assertContains('https://formcycle.example.org/formcycle/', $directives['img-src'] ?? []);
     }
 
     public function testNonceAndStrictDynamicDoNotDisableUnsafeInline(): void

@@ -63,6 +63,11 @@ final class StrictContentSecurityPolicyTest extends FunctionalTestCase
 
     protected function tearDown(): void
     {
+        // The test skipped in setUp before the instance existed, so there is nothing to tear down.
+        if (!InlineCodePolicy::isSupported()) {
+            return;
+        }
+
         // The scope keeps the site with the strict setting, which the next test class of the process must not see.
         Scope::reset();
         parent::tearDown();

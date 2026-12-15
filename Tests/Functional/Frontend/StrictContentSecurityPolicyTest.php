@@ -11,6 +11,7 @@ use TYPO3\CMS\Core\Security\ContentSecurityPolicy\Scope;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequest;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
+use Xima\XmFormcycle\ContentSecurityPolicy\InlineCodePolicy;
 use Xima\XmFormcycle\Tests\Functional\FormcycleMockTrait;
 
 final class StrictContentSecurityPolicyTest extends FunctionalTestCase
@@ -36,6 +37,9 @@ final class StrictContentSecurityPolicyTest extends FunctionalTestCase
 
     protected function setUp(): void
     {
+        if (!InlineCodePolicy::isSupported()) {
+            self::markTestSkipped('The strict mode needs TYPO3 14.3.');
+        }
         parent::setUp();
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/content.csv');
         // The scope of a site is a singleton and keeps the settings of the first request of the process.

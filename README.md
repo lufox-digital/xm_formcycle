@@ -143,7 +143,8 @@ disable `'unsafe-inline'`. Use the iFrame mode to keep a strict, nonce-based pol
 ### Strict policy
 
 A site whose policy must stay free of `'unsafe-inline'` sets `formcycle.strictContentSecurityPolicy` to `true` in its
-site settings. Pages with an integrated form then keep the nonce-based policy of the site and get the formcycle URL
+site settings. The mode needs TYPO3 14.3. TYPO3 13.4 cannot register the hash of an event handler, so it ignores the
+setting and keeps the behaviour of the table above. Pages with an integrated form then keep the nonce-based policy of the site and get the formcycle URL
 in the same directives as above, but not `'unsafe-inline'`:
 
 * The inline `<script>` and `<style>` elements of the form get the nonce of the page. `<script>` elements with a

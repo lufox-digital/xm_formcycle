@@ -7,6 +7,7 @@ namespace Xima\XmFormcycle\ContentSecurityPolicy;
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Security\ContentSecurityPolicy\ConsumableNonce;
 use TYPO3\CMS\Core\Security\ContentSecurityPolicy\Directive;
+use TYPO3\CMS\Core\Security\ContentSecurityPolicy\DirectiveHashCollection;
 use TYPO3\CMS\Core\Security\ContentSecurityPolicy\Middleware\PolicyBag;
 
 /**
@@ -29,6 +30,15 @@ final class InlineCodePolicy
     private const QUOTED_VALUE_PATTERN = '/"[^"]*+"|\'[^\']*+\'/';
 
     private const HANDLER_PATTERN = '/\son[a-z]+\s*=\s*(?:"(?<double>[^"]*)"|\'(?<single>[^\']*)\')/i';
+
+    /**
+     * Whether the installed TYPO3 can register the hash of an inline event handler. The strict mode needs it,
+     * TYPO3 13.4 has no collection for such hashes.
+     */
+    public static function isSupported(): bool
+    {
+        return class_exists(DirectiveHashCollection::class);
+    }
 
     /**
      * Applies the policy of the request to the form HTML. Without an enforced

@@ -10,6 +10,7 @@ use TYPO3\CMS\Core\Security\ContentSecurityPolicy\Policy;
 use TYPO3\CMS\Core\Security\ContentSecurityPolicy\SourceKeyword;
 use TYPO3\CMS\Core\Security\ContentSecurityPolicy\SourceScheme;
 use TYPO3\CMS\Core\Security\ContentSecurityPolicy\UriValue;
+use Xima\XmFormcycle\ContentSecurityPolicy\InlineCodePolicy;
 use Xima\XmFormcycle\ContentSecurityPolicy\RenderedIntegrationModes;
 use Xima\XmFormcycle\Dto\IntegrationMode;
 
@@ -39,7 +40,7 @@ final readonly class FrontendListener
             return;
         }
         $formcycleUri = new UriValue($formcycleUrl);
-        $strict = (bool)$event->scope->site?->getSettings()->get('formcycle.strictContentSecurityPolicy');
+        $strict = (bool)$event->scope->site?->getSettings()->get('formcycle.strictContentSecurityPolicy') && InlineCodePolicy::isSupported();
         $policy = $event->getCurrentPolicy();
 
         if ($this->renderedIntegrationModes->contains(IntegrationMode::Iframe)) {

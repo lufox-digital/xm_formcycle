@@ -191,6 +191,9 @@ class InlineCodePolicyTest extends UnitTestCase
     #[Test]
     public function withAnEnforcedPolicyTheNonceIsUsedAndTheHandlerHashReachesTheScriptAttributeDirective(): void
     {
+        if (!InlineCodePolicy::isSupported()) {
+            self::markTestSkipped('The collection for handler hashes needs TYPO3 14.3.');
+        }
         $policyBag = new PolicyBag(
             Scope::frontend(),
             new Map(),

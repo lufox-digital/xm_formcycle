@@ -148,7 +148,8 @@ setting and keeps the behaviour of the table above. Pages with an integrated for
 in the same directives as above, but not `'unsafe-inline'`:
 
 * The inline `<script>` and `<style>` elements of the form get the nonce of the page. `<script>` elements with a
-  `src` stay as they are and follow the host rules of your policy.
+  `src` stay as they are and follow the source rules of your policy. A policy with `'strict-dynamic'` ignores those
+  rules for such a script, which then needs a nonce of its own.
 * Inline event handlers (`onclick` and the like) are allowed by their hash in `script-src-attr` with
   `'unsafe-hashes'`. TYPO3 only applies hashes when the site enables them, so set `useHash: true` in the `behavior`
   section of the `csp.yaml` of the site. Without it these handlers stay blocked.

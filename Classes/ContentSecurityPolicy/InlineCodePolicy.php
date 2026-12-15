@@ -83,9 +83,10 @@ final class InlineCodePolicy
 
     /**
      * Adds a nonce attribute to every inline script and style element that has
-     * none. Scripts with a source are left alone, the policy allows them by host.
-     * The text of an element is never searched for tags, so a tag inside a script
-     * string stays as it is.
+     * none. Scripts with a source are left alone, so they follow the source rules
+     * of the policy. A policy with 'strict-dynamic' ignores those rules for such a
+     * script, which then needs a nonce of its own. The text of an element is never
+     * searched for tags, so a tag inside a script string stays as it is.
      *
      * @param callable(string): string $nonceForTag returns the nonce for the tag name
      */

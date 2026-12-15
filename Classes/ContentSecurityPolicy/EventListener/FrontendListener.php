@@ -43,5 +43,10 @@ final readonly class FrontendListener
             Directive::FontSrc,
             new UriValue($formcycleUrl),
         );
+
+        $event->getCurrentPolicy()->extend(
+            Directive::ImgSrc,
+            new UriValue($formcycleUrl),
+        );
     }
 }

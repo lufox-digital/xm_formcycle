@@ -22,7 +22,7 @@ use TYPO3\CMS\Core\Type\Map;
 use TYPO3\TestingFramework\Core\Unit\UnitTestCase;
 use Xima\XmFormcycle\ContentSecurityPolicy\InlineCodePolicy;
 
-class InlineCodePolicyTest extends UnitTestCase
+final class InlineCodePolicyTest extends UnitTestCase
 {
     private function nonceFor(): \Closure
     {

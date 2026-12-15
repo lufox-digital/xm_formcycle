@@ -147,6 +147,7 @@ final class StrictContentSecurityPolicyTest extends FunctionalTestCase
     {
         $body = (string)$this->executeFrontendSubRequest(new InternalRequest('http://localhost/no-jquery'))->getBody();
 
+        self::assertStringContainsString('xfc-mock-form', $body);
         self::assertStringNotContainsString('jquery.min.js', $body);
         self::assertStringNotContainsString('jquery-nonce.js', $body);
     }

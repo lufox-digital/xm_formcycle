@@ -68,7 +68,7 @@ final class FormcycleMock
      */
     private static function formHtml(array $form, array $query): string
     {
-        // like real formcycle forms: inline style, script and event handler, which need 'unsafe-inline' or the nonce and hashes of the strict mode
+        // an inline style, script and event handler: they need 'unsafe-inline' in the default mode, or the nonce and a hash in the strict mode
         return sprintf(
             '<form class="xfc-mock-form" data-form-id="%d" data-lang="%s"><h2>%s</h2><label>Name <input name="name" onfocus="this.dataset.focused = 1"></label><button type="submit">Send</button></form>'
             . '<style>.xfc-mock-form { display: block; }</style>'

@@ -166,11 +166,10 @@ final class InlineCodePolicy
 
             $start = $markup[0][1];
             if ($markup['comment'][1] >= 0) {
-                $commentEnd = strpos($html, '-->', $start + 4);
-                if ($commentEnd === false) {
+                $position = self::endOfComment($html, $start);
+                if ($position === null) {
                     break;
                 }
-                $position = $commentEnd + 3;
                 continue;
             }
 
@@ -190,15 +189,35 @@ final class InlineCodePolicy
                 'text' => substr($html, $start, $end - $start),
             ]);
             $emitted = $end;
-            $position = $end;
-
-            if (in_array(strtolower($name), self::TEXT_ELEMENTS, true)) {
-                $textEnd = stripos($html, '</' . $name, $end);
-                $position = $textEnd === false ? strlen($html) : $textEnd;
-            }
+            $position = self::endOfTextElement($html, $name, $end);
         }
 
         return $result . substr($html, $emitted);
+    }
+
+    /**
+     * Returns the offset behind the comment that starts at the given offset, or null when the comment never ends.
+     */
+    private static function endOfComment(string $html, int $start): ?int
+    {
+        $commentEnd = strpos($html, '-->', $start + 4);
+
+        return $commentEnd === false ? null : $commentEnd + 3;
+    }
+
+    /**
+     * Returns the offset where scanning goes on after a start tag. The text of script, style, textarea and
+     * title elements is skipped up to its end tag, while any other element is scanned right behind its start tag.
+     */
+    private static function endOfTextElement(string $html, string $name, int $tagEnd): int
+    {
+        if (!in_array(strtolower($name), self::TEXT_ELEMENTS, true)) {
+            return $tagEnd;
+        }
+
+        $textEnd = stripos($html, '</' . $name, $tagEnd);
+
+        return $textEnd === false ? strlen($html) : $textEnd;
     }
 
     /**

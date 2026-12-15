@@ -33,6 +33,7 @@ class IntegratedProcessor extends AbstractProcessor
         $pageRenderer = GeneralUtility::makeInstance(PageRenderer::class);
         if ($this->settings->loadFormcycleJquery) {
             $pageRenderer->addJsFile('EXT:xm_formcycle/Resources/Public/JavaScript/Frontend/jquery.min.js');
+            $pageRenderer->addJsFile('EXT:xm_formcycle/Resources/Public/JavaScript/Frontend/jquery-nonce.js');
         }
         if ($this->settings->loadFormcycleJqueryUi) {
             $pageRenderer->addJsFile('EXT:xm_formcycle/Resources/Public/JavaScript/Frontend/jquery-ui.min.js');

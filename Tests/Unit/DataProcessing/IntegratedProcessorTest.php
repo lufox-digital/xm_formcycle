@@ -40,6 +40,52 @@ class IntegratedProcessorTest extends UnitTestCase
     #[Test]
     public function theFetchedFormHtmlPassesThroughTheInlineCodePolicyOfTheRequest(): void
     {
+        [$result, $policyBag] = $this->render(0, self::createStub(PageRenderer::class));
+
+        self::assertSame(
+            '<a onclick="go()">x</a><script nonce="' . $policyBag->nonce->value . '">y()</script>',
+            $result['form']['html']
+        );
+        $collections = $policyBag->directiveHashCollection->asMutationCollections();
+        self::assertCount(1, $collections);
+        self::assertSame(Directive::ScriptSrcAttr, $collections[0]->mutations[0]->directive);
+        self::assertEquals([HashValue::hash('go()')], $collections[0]->mutations[0]->sources);
+    }
+
+    #[Test]
+    public function theNonceForRuntimeEvaluatedExpressionsLoadsRightAfterTheFormcycleJquery(): void
+    {
+        $files = [];
+        $pageRenderer = self::createStub(PageRenderer::class);
+        $pageRenderer->method('addJsFile')->willReturnCallback(static function (string $file) use (&$files): void {
+            $files[] = $file;
+        });
+
+        $this->render(1, $pageRenderer);
+
+        self::assertSame(
+            [
+                'EXT:xm_formcycle/Resources/Public/JavaScript/Frontend/jquery.min.js',
+                'EXT:xm_formcycle/Resources/Public/JavaScript/Frontend/jquery-nonce.js',
+            ],
+            $files
+        );
+    }
+
+    #[Test]
+    public function noScriptIsAddedWhenTheFormcycleJqueryIsNotLoaded(): void
+    {
+        $pageRenderer = self::createMock(PageRenderer::class);
+        $pageRenderer->expects(self::never())->method('addJsFile');
+
+        $this->render(0, $pageRenderer);
+    }
+
+    /**
+     * @return array{array<string, mixed>, PolicyBag}
+     */
+    private function render(int $loadFormcycleJquery, PageRenderer $pageRenderer): array
+    {
         $policyBag = new PolicyBag(
             Scope::frontend(),
             new Map(),
@@ -70,7 +116,7 @@ class IntegratedProcessorTest extends UnitTestCase
         $requestFactory->method('request')->willReturn($response);
         GeneralUtility::addInstance(RequestFactory::class, $requestFactory);
 
-        GeneralUtility::setSingletonInstance(PageRenderer::class, self::createStub(PageRenderer::class));
+        GeneralUtility::setSingletonInstance(PageRenderer::class, $pageRenderer);
 
         $request = self::createStub(ServerRequestInterface::class);
         $request->method('getAttribute')->willReturnMap([
@@ -82,7 +128,7 @@ class IntegratedProcessorTest extends UnitTestCase
         $contentObject->data = [
             'pid' => 1,
             'tx_xmformcycle_form_id' => '1405',
-            'tx_xmformcycle_is_jquery' => 0,
+            'tx_xmformcycle_is_jquery' => $loadFormcycleJquery,
             'tx_xmformcycle_is_jquery_ui' => 0,
         ];
 
@@ -94,15 +140,6 @@ class IntegratedProcessorTest extends UnitTestCase
             new InlineCodePolicy()
         );
 
-        $result = $processor->process($contentObject, [], [], []);
-
-        self::assertSame(
-            '<a onclick="go()">x</a><script nonce="' . $policyBag->nonce->value . '">y()</script>',
-            $result['form']['html']
-        );
-        $collections = $policyBag->directiveHashCollection->asMutationCollections();
-        self::assertCount(1, $collections);
-        self::assertSame(Directive::ScriptSrcAttr, $collections[0]->mutations[0]->directive);
-        self::assertEquals([HashValue::hash('go()')], $collections[0]->mutations[0]->sources);
+        return [$processor->process($contentObject, [], [], []), $policyBag];
     }
 }

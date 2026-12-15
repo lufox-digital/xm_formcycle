@@ -68,6 +68,11 @@ jobs:
           ddev composer ci:test:functional
           ddev composer ci:test:unit
 
+      # The JavaScript tests depend on neither PHP nor TYPO3, so one leg runs them
+      - name: Run JavaScript tests
+        if: matrix.php-version == '8.4'
+        run: npm run test:js
+
       # Save Playwright reports
       - uses: actions/upload-artifact@v4
         with:

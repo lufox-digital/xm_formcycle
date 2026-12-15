@@ -75,6 +75,13 @@ script. Read it while the script runs, `document.currentScript.nonce`, because
 the property is empty in a callback that runs later, and assign it to the new
 element's `nonce` property.
 
+A form also evaluates expressions at runtime through `jQuery.globalEval`, for
+example the label of its navigation bar. jQuery runs that code in a new script
+element, which the policy blocks without a nonce. When the content element has
+the option *Include jQuery* set, the extension loads a small script after its
+jQuery that gives `globalEval` the nonce of the page. A script that an AJAX call
+fetches does not get the nonce.
+
 ### Form import
 
 By default the extension fetches the list of available forms from the formcycle

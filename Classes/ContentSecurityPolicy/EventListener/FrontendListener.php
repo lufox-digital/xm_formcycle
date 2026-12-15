@@ -20,8 +20,9 @@ use Xima\XmFormcycle\Dto\IntegrationMode;
  * scripts and styles, which need 'unsafe-inline'; browsers ignore it next to a nonce or 'strict-dynamic', so these
  * are removed from the two directives.
  *
- * With the strict setting the policy of the site stays strict instead: the data processor gives the inline code
- * of an integrated form the nonce or hash, so only the sources of the formcycle server are added.
+ * With the strict setting the policy of the site stays strict instead. The data processor gives the inline code
+ * of an integrated form the nonce or hash, so the listener adds only 'self', the formcycle server and
+ * 'unsafe-hashes' for the event handlers.
  */
 final readonly class FrontendListener
 {

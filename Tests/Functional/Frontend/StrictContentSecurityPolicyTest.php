@@ -113,18 +113,19 @@ final class StrictContentSecurityPolicyTest extends FunctionalTestCase
         }
     }
 
-    public function testCachedPageKeepsNonceHashAndPolicy(): void
+    public function testRepeatedRequestsKeepNonceHashAndPolicy(): void
     {
         $hash = "'sha256-" . base64_encode(hash('sha256', 'this.dataset.focused = 1', true)) . "'";
 
-        foreach (['generated', 'cached'] as $run) {
+        // The formcycle element is rendered uncached, so each request renders it again with a nonce of its own.
+        foreach (['first', 'second'] as $request) {
             $response = $this->executeFrontendSubRequest(new InternalRequest('http://localhost/single'));
             $directives = $this->parsePolicy($response->getHeaderLine('Content-Security-Policy'));
 
-            self::assertContains($hash, $directives['script-src-attr'] ?? [], $run . ' page');
-            self::assertNotContains("'unsafe-inline'", $directives['script-src'] ?? [], $run . ' page');
+            self::assertContains($hash, $directives['script-src-attr'] ?? [], $request . ' request');
+            self::assertNotContains("'unsafe-inline'", $directives['script-src'] ?? [], $request . ' request');
             $nonce = $this->nonceOf('/<style nonce="([^"]+)">/', (string)$response->getBody());
-            self::assertContains("'nonce-" . $nonce . "'", $directives['style-src-elem'] ?? [], $run . ' page');
+            self::assertContains("'nonce-" . $nonce . "'", $directives['style-src-elem'] ?? [], $request . ' request');
         }
     }
 

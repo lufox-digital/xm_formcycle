@@ -62,6 +62,7 @@ Then enter your formcycle URL and client ID in the Site Settings module:
 | `formcycle.defaultIntegrationMode` | Integration mode of content elements set to "Default"                          |
 | `formcycle.storagePid`             | Folder with the imported form records (0: load the forms from the server)      |
 | `formcycle.detailPid`              | Page that shows a form selected in a form list                                 |
+| `formcycle.strictContentSecurityPolicy` | Keeps the policy free of `'unsafe-inline'`, see [Strict policy](#strict-policy) |
 
 The site set contains the TypoScript of the content element; there is no static TypoScript template.
 
@@ -133,12 +134,35 @@ integration mode:
 | Integration mode         | Policy changes                                                                                     |
 |--------------------------|----------------------------------------------------------------------------------------------------|
 | iFrame                   | formcycle URL in `frame-src`                                                                       |
-| Integrated, AJAX (both)  | formcycle URL in `connect-src`, `style-src`, `style-src-elem`, `font-src`; `'unsafe-inline'` in `script-src` and `style-src-elem` |
+| Integrated, AJAX (both)  | formcycle URL in `connect-src`, `img-src`, `style-src`, `style-src-elem`, `font-src`; `'unsafe-inline'` in `script-src` and `style-src-elem` |
 
 Integrated and AJAX forms are formcycle HTML with inline scripts and styles without a nonce, so they need
 `'unsafe-inline'`. Browsers ignore `'unsafe-inline'` next to a nonce or `'strict-dynamic'`, so these are removed from
 the two directives on such pages. Sources of other extensions are kept; hash sources added by other extensions also
 disable `'unsafe-inline'`. Use the iFrame mode to keep a strict, nonce-based policy.
+
+### Strict policy
+
+A site whose policy must stay free of `'unsafe-inline'` sets `formcycle.strictContentSecurityPolicy` to `true` in its
+site settings. The mode needs TYPO3 14.3. TYPO3 13.4 cannot register the hash of an event handler, so it ignores the
+setting and keeps the behaviour of the table above. Pages with an integrated form then keep the nonce-based policy of the site and get the formcycle URL
+in the same directives as above, but not `'unsafe-inline'`:
+
+* The inline `<script>` and `<style>` elements of the form get the nonce of the page. `<script>` elements with a
+  `src` stay as they are and follow the source rules of your policy. A policy with `'strict-dynamic'` ignores those
+  rules for such a script, which then needs a nonce of its own.
+* Inline event handlers (`onclick` and the like) are allowed by their hash in `script-src-attr` with
+  `'unsafe-hashes'`. TYPO3 only applies hashes when the site enables them, so set `useHash: true` in the `behavior`
+  section of the `csp.yaml` of the site. Without it these handlers stay blocked.
+* Formcycle evaluates expressions of a form at runtime with `jQuery.globalEval`, for example the label of a
+  navigation bar. That creates a script element without a nonce. The extension loads a small script after its jQuery
+  that gives `globalEval` the nonce of the page, so these expressions run. It needs the option "Include jQuery". The
+  nonce goes to every call of `jQuery.globalEval` on the page that passes no nonce of its own. A script that an AJAX
+  request fetches stays without the nonce.
+* The inline code of a form gets the nonce and the hashes of the page, so the policy no longer protects the page
+  against script that someone injects on the formcycle server. Use the mode only with a server you trust.
+* The AJAX modes are not covered. The browser fetches their HTML and inserts it, so the extension cannot give it a
+  nonce and the inline code of such a form stays blocked. Use the integrated or the iFrame mode.
 
 ## Headless
 

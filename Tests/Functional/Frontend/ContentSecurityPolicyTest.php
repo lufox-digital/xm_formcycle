@@ -6,6 +6,7 @@ namespace Xima\XmFormcycle\Tests\Functional\Frontend;
 
 use TYPO3\CMS\Core\Cache\Backend\Typo3DatabaseBackend;
 use TYPO3\CMS\Core\Cache\CacheManager;
+use TYPO3\CMS\Core\Security\ContentSecurityPolicy\Scope;
 use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequest;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 use Xima\XmFormcycle\Tests\Functional\FormcycleMockTrait;
@@ -33,6 +34,8 @@ final class ContentSecurityPolicyTest extends FunctionalTestCase
 
     protected function setUp(): void
     {
+        // The scope of a site is kept for the whole PHP process, so it must not come from an earlier test class.
+        Scope::reset();
         parent::setUp();
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/content.csv');
         $this->writeSiteConfiguration();
@@ -60,6 +63,25 @@ final class ContentSecurityPolicyTest extends FunctionalTestCase
         self::assertContains('https://styles.example.org', $directives['style-src-elem'] ?? []);
         self::assertContains("'unsafe-inline'", $directives['style-src-elem'] ?? []);
         self::assertContains('https://formcycle.example.org/formcycle/', $directives['style-src-elem'] ?? []);
+        self::assertContains('https://formcycle.example.org/formcycle/', $directives['img-src'] ?? []);
+    }
+
+    public function testAjaxFormGetsTheFormcycleServerAsImageSource(): void
+    {
+        $response = $this->executeFrontendSubRequest(new InternalRequest('http://localhost/ajax'));
+        $directives = $this->parsePolicy($response->getHeaderLine('Content-Security-Policy'));
+
+        self::assertContains('https://formcycle.example.org/formcycle/', $directives['img-src'] ?? []);
+        self::assertContains("'unsafe-inline'", $directives['script-src'] ?? []);
+    }
+
+    public function testFormHtmlAndScriptsStayAsFetchedWithoutTheStrictSetting(): void
+    {
+        $body = (string)$this->executeFrontendSubRequest(new InternalRequest('http://localhost/single'))->getBody();
+
+        self::assertStringContainsString('<script>document.querySelectorAll(', $body);
+        self::assertStringContainsString('<style>.xfc-mock-form', $body);
+        self::assertStringNotContainsString('jquery-nonce.js', $body);
     }
 
     public function testNonceAndStrictDynamicDoNotDisableUnsafeInline(): void

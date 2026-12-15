@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- Site setting `formcycle.strictContentSecurityPolicy`: pages with an integrated form keep the nonce-based policy of the site instead of getting `'unsafe-inline'`. The inline scripts and styles of the form get the nonce, its event handlers are allowed by hash, and expressions that a form evaluates at runtime run with the nonce too. TYPO3 14.3 only, TYPO3 13.4 ignores the setting. See [Content Security Policy](README.md#strict-policy)
+
+### Fixed
+
+- The formcycle URL is allowed in `img-src` on pages with an integrated or AJAX form, so the logo and icons of a form are no longer blocked by the site policy
+
 ## [11.0.1] - 2026-12-08
 
 ### Fixed

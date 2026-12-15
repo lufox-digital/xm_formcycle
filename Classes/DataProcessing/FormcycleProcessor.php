@@ -9,6 +9,7 @@ use TYPO3\CMS\Core\Page\PageRenderer;
 use TYPO3\CMS\Core\Routing\PageArguments;
 use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
 use TYPO3\CMS\Frontend\ContentObject\DataProcessorInterface;
+use Xima\XmFormcycle\ContentSecurityPolicy\InlineCodePolicy;
 use Xima\XmFormcycle\ContentSecurityPolicy\RenderedIntegrationModes;
 use Xima\XmFormcycle\Dto\ElementSettings;
 use Xima\XmFormcycle\Dto\IntegrationMode;
@@ -28,6 +29,7 @@ final readonly class FormcycleProcessor implements DataProcessorInterface
         private FormcycleServiceFactory $formcycleServiceFactory,
         private PageRenderer $pageRenderer,
         private RenderedIntegrationModes $renderedIntegrationModes,
+        private InlineCodePolicy $inlineCodePolicy,
     ) {
     }
 
@@ -74,7 +76,7 @@ final readonly class FormcycleProcessor implements DataProcessorInterface
         return match ($settings->integrationMode) {
             IntegrationMode::AjaxTypo3, IntegrationMode::AjaxFormcycle => $this->processAjax($settings, $formcycleService, $processedData),
             IntegrationMode::Iframe => $this->processIframe($settings, $formcycleService, $processedData),
-            default => $this->processIntegrated($settings, $formcycleService, $processedData),
+            default => $this->processIntegrated($settings, $formcycleService, $processedData, $cObj->getRequest()),
         };
     }
 
@@ -93,10 +95,14 @@ final readonly class FormcycleProcessor implements DataProcessorInterface
      * @param array<string, mixed> $processedData
      * @return array<string, mixed>
      */
-    private function processIntegrated(ElementSettings $settings, FormcycleService $formcycleService, array $processedData): array
+    private function processIntegrated(ElementSettings $settings, FormcycleService $formcycleService, array $processedData, ServerRequestInterface $request): array
     {
+        $strict = $formcycleService->usesStrictContentSecurityPolicy();
         if ($settings->loadFormcycleJquery) {
             $this->pageRenderer->addJsFile('EXT:xm_formcycle/Resources/Public/JavaScript/Frontend/jquery.min.js');
+            if ($strict) {
+                $this->pageRenderer->addJsFile('EXT:xm_formcycle/Resources/Public/JavaScript/Frontend/jquery-nonce.js');
+            }
         }
         if ($settings->loadFormcycleJqueryUi) {
             $this->pageRenderer->addJsFile('EXT:xm_formcycle/Resources/Public/JavaScript/Frontend/jquery-ui.min.js');
@@ -110,7 +116,7 @@ final readonly class FormcycleProcessor implements DataProcessorInterface
         }
 
         $processedData['mode'] = 'integrated';
-        $processedData['form'] = ['html' => $html];
+        $processedData['form'] = ['html' => $strict ? $this->inlineCodePolicy->apply($html, $request) : $html];
 
         return $processedData;
     }

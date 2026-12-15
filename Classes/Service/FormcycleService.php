@@ -17,6 +17,7 @@ use TYPO3\CMS\Core\Domain\Repository\PageRepository;
 use TYPO3\CMS\Core\Http\RequestFactory;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
+use Xima\XmFormcycle\ContentSecurityPolicy\InlineCodePolicy;
 use Xima\XmFormcycle\Dto\ElementSettings;
 use Xima\XmFormcycle\Dto\Form;
 use Xima\XmFormcycle\Dto\IntegrationMode;
@@ -35,6 +36,11 @@ final readonly class FormcycleService
 
     private int $localStoragePid;
 
+    /**
+     * Whether the strict policy mode applies, the site setting only counts where TYPO3 supports it.
+     */
+    private bool $strictContentSecurityPolicy;
+
     private string $cacheIdentifier;
 
     /**
@@ -49,6 +55,7 @@ final readonly class FormcycleService
         $this->url = rtrim((string)$site->getSettings()->get('formcycle.url'), '/');
         $this->clientId = (string)$site->getSettings()->get('formcycle.clientId');
         $this->localStoragePid = (int)$site->getSettings()->get('formcycle.storagePid');
+        $this->strictContentSecurityPolicy = (bool)$site->getSettings()->get('formcycle.strictContentSecurityPolicy') && InlineCodePolicy::isSupported();
         $this->cacheIdentifier = 'availableForms_' . sha1($this->url . '|' . $this->clientId);
         $this->defaultIntegrationMode = IntegrationMode::fromSiteSettings($site->getSettings()->get('formcycle.defaultIntegrationMode'));
 
@@ -313,6 +320,15 @@ final readonly class FormcycleService
     public function getDefaultIntegrationMode(): IntegrationMode
     {
         return $this->defaultIntegrationMode;
+    }
+
+    /**
+     * Whether forms keep the strict policy of the site with nonce and hashes instead of 'unsafe-inline'. The
+     * setting has no effect where the installed TYPO3 cannot register hashes of event handlers.
+     */
+    public function usesStrictContentSecurityPolicy(): bool
+    {
+        return $this->strictContentSecurityPolicy;
     }
 
     /**

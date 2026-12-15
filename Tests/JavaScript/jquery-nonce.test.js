@@ -9,10 +9,8 @@ const source = fs.readFileSync(
   'utf8'
 );
 
-/**
- * Runs the script like the browser does, with the given nonce on the current
- * script and a jQuery whose globalEval records its calls.
- */
+// Runs the script like the browser does, with the given nonce on the current
+// script and a jQuery whose globalEval records its calls.
 function load({nonce = 'page-nonce', currentScript = {nonce}, withJquery = true, withAjax = true} = {}) {
   const calls = [];
   const jQuery = {

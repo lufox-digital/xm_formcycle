@@ -1,14 +1,12 @@
-/**
- * A formcycle form evaluates expressions at runtime (for example the label of the
- * navigation bar) through jQuery.globalEval, which runs the code in a new script
- * element. Without the nonce of this script the content security policy of the
- * page blocks that element and the expression fails. A page without a nonce
- * keeps jQuery as it is.
- *
- * jQuery evaluates a script that an AJAX call fetched through the same function.
- * That path stays without the nonce, so the nonce covers the expressions of the
- * form only.
- */
+// A formcycle form evaluates expressions at runtime (for example the label of the
+// navigation bar) through jQuery.globalEval, which runs the code in a new script
+// element. Without the nonce of this script the content security policy of the
+// page blocks that element and the expression fails. A page without a nonce
+// keeps jQuery as it is.
+//
+// jQuery evaluates a script that an AJAX call fetched through the same function.
+// That path stays without the nonce. Every other call that passes no nonce of its
+// own gets the nonce of the page.
 (function ($) {
   'use strict';
 

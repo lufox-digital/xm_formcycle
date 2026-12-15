@@ -15,7 +15,7 @@ use TYPO3\CMS\Core\Security\ContentSecurityPolicy\Middleware\PolicyBag;
  * of the page without 'unsafe-inline'. Inline scripts and styles get the nonce
  * of the request, inline event handlers get their hash added to the policy.
  */
-final class InlineCodePolicy
+final readonly class InlineCodePolicy
 {
     // A start tag is found in two steps, the name first and then the attributes anchored right behind it.
     // One pattern for both would be tried again at every later start tag after a failure, which is
@@ -64,7 +64,7 @@ final class InlineCodePolicy
      * Gives the inline elements the nonce and reports every inline event handler
      * to the callback, which registers its hash.
      *
-     * @param callable(string): void $registerHandlerHash
+     * @param callable(string): void $registerHandlerHash Registers the hash of one event handler
      */
     public static function rewrite(string $html, ConsumableNonce $nonce, callable $registerHandlerHash): string
     {
@@ -87,7 +87,7 @@ final class InlineCodePolicy
      * script, which then needs a nonce of its own. Only real start tags count, the
      * text of an element, a comment and a quoted attribute value hold none.
      *
-     * @param callable(string): string $nonceForTag returns the nonce for the tag name
+     * @param callable(string): string $nonceForTag Returns the nonce for the tag name
      */
     public static function addNonce(string $html, callable $nonceForTag): string
     {
@@ -95,12 +95,21 @@ final class InlineCodePolicy
             $html,
             static function (array $tag) use ($nonceForTag): string {
                 $name = strtolower($tag['name']);
-                if ($name !== 'script' && $name !== 'style') {
+                if (
+                    ($name !== 'script')
+                    && ($name !== 'style')
+                ) {
                     return $tag['text'];
                 }
 
                 $names = array_column(self::attributes($tag['attributes']), 'name');
-                if (in_array('nonce', $names, true) || ($name === 'script' && in_array('src', $names, true))) {
+                if (
+                    in_array('nonce', $names, true)
+                    || (
+                        ($name === 'script')
+                        && in_array('src', $names, true)
+                    )
+                ) {
                     return $tag['text'];
                 }
 
@@ -129,7 +138,10 @@ final class InlineCodePolicy
             $html,
             static function (array $tag) use (&$handlers): string {
                 foreach (self::attributes($tag['attributes']) as $attribute) {
-                    if ($attribute['value'] !== '' && preg_match('/^on[a-z]+$/i', $attribute['name']) === 1) {
+                    if (
+                        ($attribute['value'] !== '')
+                        && (preg_match('/^on[a-z]+$/i', $attribute['name']) === 1)
+                    ) {
                         $handlers[] = html_entity_decode($attribute['value'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
                     }
                 }
@@ -173,7 +185,13 @@ final class InlineCodePolicy
                 continue;
             }
 
-            $attributes = preg_match(self::ATTRIBUTES_PATTERN, $html, $match, PREG_OFFSET_CAPTURE, $start + strlen($markup[0][0]));
+            $attributes = preg_match(
+                self::ATTRIBUTES_PATTERN,
+                $html,
+                $match,
+                PREG_OFFSET_CAPTURE,
+                $start + strlen($markup[0][0]),
+            );
             if ($attributes === false) {
                 return $html;
             }

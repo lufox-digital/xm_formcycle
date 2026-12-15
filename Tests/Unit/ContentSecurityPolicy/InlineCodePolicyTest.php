@@ -266,6 +266,7 @@ class InlineCodePolicyTest extends UnitTestCase
         yield 'markup with a handler in a quoted attribute value' => ['<input name="q" value="<script></script><img src=x onerror=\'a()\'>">'];
         yield 'style start in a single quoted attribute value' => ['<div title=\'<style>a{}</style>\'>x</div>'];
         yield 'script in a comment' => ['<!-- <script>a()</script> --><p>x</p>'];
+        yield 'script in a comment that holds a greater-than sign' => ['<!-- a > <script>a()</script> --><p>x</p>'];
         yield 'comment that never ends' => ['<p>x</p><!-- <script>a()</script>'];
         yield 'script in a textarea' => ['<textarea><script>a()</script><a onclick="b()">x</a></textarea>'];
         yield 'script in a title' => ['<title><script>a()</script></title>'];
@@ -286,6 +287,18 @@ class InlineCodePolicyTest extends UnitTestCase
             '<!-- <script>a()</script> --><input value="<script>"><script nonce="script-nonce">b()</script>',
             InlineCodePolicy::addNonce('<!-- <script>a()</script> --><input value="<script>"><script>b()</script>', $this->nonceFor())
         );
+    }
+
+    #[Test]
+    public function theTextOfAStyleHoldsNoElementsAndNoHandlers(): void
+    {
+        $html = '<style>/* <script>a()</script><a onclick="x()"> */</style>';
+
+        self::assertSame(
+            '<style nonce="style-nonce">/* <script>a()</script><a onclick="x()"> */</style>',
+            InlineCodePolicy::addNonce($html, $this->nonceFor())
+        );
+        self::assertSame([], InlineCodePolicy::findEventHandlers($html));
     }
 
     #[Test]
